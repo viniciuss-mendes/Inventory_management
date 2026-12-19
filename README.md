@@ -66,7 +66,7 @@ Firestore collections:
 The Firebase configuration file is **not committed** to this repository, because it identifies a specific Firebase project. The app has no project id in its code: it connects to whichever project `google-services.json` belongs to.
 
 1. Create a project in the [Firebase console](https://console.firebase.google.com/).
-2. Register an Android app in that project using the package name `io.github.viniciussmendes.inventory`.
+2. Register an Android app in that project using the package name `app.stockcontrol.inventory`.
 3. Download the generated `google-services.json` and place it at `android/app/google-services.json`. A template is available at `android/app/google-services.json.example`.
 4. With the [Firebase CLI](https://firebase.google.com/docs/cli), run `firebase deploy --only firestore,auth --project <your-project-id>`. It creates the Firestore database if needed (create it in the console first if you want a specific region), publishes `firestore.rules` and enables email/password sign-in.
 5. The first administrator must be set by hand: register in the app, then change the `role` field of your document in the `users` collection to `Administrador`.

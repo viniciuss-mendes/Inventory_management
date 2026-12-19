@@ -9,7 +9,7 @@
       "client_info": {
         "mobilesdk_app_id": "1:YOUR_PROJECT_NUMBER:android:YOUR_APP_ID",
         "android_client_info": {
-          "package_name": "io.github.viniciussmendes.inventory"
+          "package_name": "app.stockcontrol.inventory"
         }
       },
       "oauth_client": [],

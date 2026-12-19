@@ -1,4 +1,4 @@
-package io.github.viniciussmendes.inventory
+package app.stockcontrol.inventory
 
 import io.flutter.embedding.android.FlutterActivity
 
