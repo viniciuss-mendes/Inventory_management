@@ -1,4 +1,4 @@
-package pucminas.br.lps_app
+package io.github.viniciussmendes.inventory
 
 import io.flutter.embedding.android.FlutterActivity
 
