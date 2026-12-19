@@ -1,8 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:inventory_management/models/movimentacao.dart';
 import 'package:inventory_management/models/produto.dart';
 import 'package:inventory_management/repositories/product_repository.dart';
+
+import '../helpers/fakes.dart';
 
 void main() {
   late FakeFirebaseFirestore firestore;
@@ -13,29 +16,109 @@ void main() {
     repository = FirestoreProductRepository(firestore: firestore);
   });
 
+  final arroz = Produto(
+    nome: 'Arroz',
+    quantidade: 40,
+    setor: 'Alimentos',
+    codigo: '789',
+    minimo: 5,
+    custo: 4.5,
+    lote: 12,
+    validade: DateTime(2026, 12, 10),
+  );
+
+  Future<Produto> cadastrar() async {
+    await repository.add(arroz, autor: ana);
+    return (await repository.watchAll().first).single;
+  }
+
   test('starts empty', () async {
     expect(await repository.watchAll().first, isEmpty);
+    expect(await repository.watchById('missing').first, isNull);
   });
 
-  test('add stores a product that watchAll then returns', () async {
-    await repository.add(
+  test('add stores the product and its first history entry', () async {
+    final produto = await cadastrar();
+
+    expect(produto.nome, 'Arroz');
+    expect(produto.codigo, '789');
+    expect(produto.custo, 4.5);
+    expect(produto.validade, DateTime(2026, 12, 10));
+    expect(produto.fabricacao, isNull);
+
+    final doc = await firestore.collection('estoque').doc(produto.id).get();
+    final registro = (await repository.watchMovements().first).single;
+    expect(doc.data(), isNot(contains('fabricacao')));
+    expect(doc['ultimaMovimentacao'], registro.id);
+    expect(registro.saldo, 40);
+    expect(registro.usuarioNome, 'Ana Lima');
+  });
+
+  test('move changes the quantity and records it', () async {
+    final produto = await cadastrar();
+
+    await repository.move(
+      produtoId: produto.id!,
+      tipo: TipoMovimentacao.saida,
+      quantidade: 15,
+      motivo: 'Venda',
+      autor: ana,
+    );
+    // The fake does not wait for the writes of a transaction.
+    await pumpEventQueue();
+
+    expect((await repository.watchById(produto.id!).first)?.quantidade, 25);
+    final saida = (await repository.watchMovements(produtoId: produto.id).first)
+        .firstWhere((m) => m.tipo == TipoMovimentacao.saida);
+    expect(saida.quantidade, -15);
+    expect(saida.saldo, 25);
+    expect(saida.motivo, 'Venda');
+  });
+
+  test('a move that does not fit changes nothing', () async {
+    final produto = await cadastrar();
+
+    await expectLater(
+      repository.move(
+        produtoId: produto.id!,
+        tipo: TipoMovimentacao.saida,
+        quantidade: 41,
+        motivo: 'Venda',
+        autor: ana,
+      ),
+      throwsA(isA<EstoqueInsuficienteException>()),
+    );
+
+    expect((await repository.watchById(produto.id!).first)?.quantidade, 40);
+    expect(await repository.watchMovements().first, hasLength(1));
+  });
+
+  test('update clears removed fields and leaves the quantity alone', () async {
+    final produto = await cadastrar();
+
+    await repository.update(
       Produto(
-        nome: 'Arroz',
-        quantidade: 40,
-        setor: 'Alimentos',
-        lote: 12,
-        fabricacao: DateTime(2026, 1, 10),
-        validade: DateTime(2026, 12, 10),
+        id: produto.id,
+        nome: 'Arroz integral',
+        quantidade: 999,
+        setor: 'Grãos',
       ),
     );
 
-    final produtos = await repository.watchAll().first;
+    final salvo = await repository.watchById(produto.id!).first;
+    expect(salvo?.nome, 'Arroz integral');
+    expect(salvo?.validade, isNull);
+    expect(salvo?.lote, isNull);
+    expect(salvo?.quantidade, 40);
+  });
 
-    expect(produtos, hasLength(1));
-    expect(produtos.single.nome, 'Arroz');
-    expect(produtos.single.quantidade, 40);
-    expect(produtos.single.validade, DateTime(2026, 12, 10));
-    expect(produtos.single.id, isNotNull);
+  test('delete removes the product and keeps its history', () async {
+    final produto = await cadastrar();
+
+    await repository.delete(produto.id!);
+
+    expect(await repository.watchAll().first, isEmpty);
+    expect(await repository.watchMovements().first, hasLength(1));
   });
 
   test('reads documents written by older versions of the app', () async {
@@ -48,9 +131,10 @@ void main() {
       'validade': Timestamp.fromDate(DateTime(2026, 5, 1)),
     });
 
-    final produtos = await repository.watchAll().first;
+    final produto = (await repository.watchAll().first).single;
 
-    expect(produtos.single.nome, 'Feijão');
-    expect(produtos.single.fabricacao, DateTime(2025, 5, 1));
+    expect(produto.nome, 'Feijão');
+    expect(produto.fabricacao, DateTime(2025, 5, 1));
+    expect(produto.minimo, 0);
   });
 }
