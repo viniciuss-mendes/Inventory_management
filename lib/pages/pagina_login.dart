@@ -2,12 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../repositories/auth_repository.dart';
 import '../services/services.dart';
-import '../widgets/curved_header.dart';
-import '../widgets/gradient_button.dart';
-import '../widgets/message_dialog.dart';
-import 'pagina_principal.dart';
+import '../theme/app_theme.dart';
+import '../widgets/layout_autenticacao.dart';
+import 'pagina_recuperar_senha.dart';
 import 'pagina_registro.dart';
 
+/// Email and Google sign in. `PortaoDeAcesso` replaces this screen as soon as
+/// the session starts, so there is no navigation here on success.
 class PaginaLogin extends StatefulWidget {
   const PaginaLogin({super.key});
 
@@ -16,137 +17,134 @@ class PaginaLogin extends StatefulWidget {
 }
 
 class _PaginaLoginState extends State<PaginaLogin> {
-  final _controllerEmail = TextEditingController();
-  final _controllerSenha = TextEditingController();
+  final _email = TextEditingController();
+  final _senha = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   bool _enviando = false;
+  String? _erro;
 
   @override
   void dispose() {
-    _controllerEmail.dispose();
-    _controllerSenha.dispose();
+    _email.dispose();
+    _senha.dispose();
     super.dispose();
   }
 
-  Future<void> _entrar() async {
-    if (_enviando || !_formKey.currentState!.validate()) return;
-
-    final services = Services.of(context);
-    final navigator = Navigator.of(context);
-    setState(() => _enviando = true);
-
+  Future<void> _executar(Future<void> Function(AuthRepository) entrar) async {
+    if (_enviando) return;
+    setState(() {
+      _enviando = true;
+      _erro = null;
+    });
     try {
-      final userId = await services.auth.signIn(
-        email: _controllerEmail.text.trim(),
-        password: _controllerSenha.text,
-      );
-      navigator.pushReplacement(
-        MaterialPageRoute(
-          builder: (_) => PaginaPrincipal(loggedUserId: userId),
-        ),
-      );
+      await entrar(Services.read(context).auth);
     } on AuthException catch (e) {
-      if (!mounted) return;
-      final credenciais = e.failure == AuthFailure.invalidCredentials ||
-          e.failure == AuthFailure.invalidEmail;
-      await showMessageDialog(
-        context,
-        title: credenciais
-            ? 'Credenciais incorretas ou mal formatadas!'
-            : 'Não foi possível entrar. Tente novamente.',
-      );
+      if (mounted && e.failure != AuthFailure.canceled) {
+        setState(() => _erro = e.failure.mensagem);
+      }
     } finally {
       if (mounted) setState(() => _enviando = false);
     }
   }
 
-  void _abrirRegistro() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const PaginaRegistro()),
+  void _entrarComEmail() {
+    if (!_formKey.currentState!.validate()) return;
+    _executar(
+      (auth) => auth.signIn(email: _email.text.trim(), password: _senha.text),
     );
+  }
+
+  void _abrir(Widget pagina) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => pagina));
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: const CurvedHeaderAppBar(
-        title: 'inVentory',
-        color: Color.fromARGB(255, 252, 127, 89),
-        titleColor: Color.fromARGB(255, 255, 206, 190),
-        automaticallyImplyLeading: false,
-      ),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color.fromARGB(255, 255, 143, 105),
-              Color.fromARGB(255, 250, 183, 153),
-              Color.fromARGB(255, 245, 223, 211),
-              Color.fromARGB(255, 251, 170, 215),
-            ],
-          ),
-        ),
-        padding: const EdgeInsets.all(20),
-        child: Form(
+    return LayoutAutenticacao(
+      titulo: 'Bem-vindo de volta',
+      subtitulo: 'Entre para controlar o estoque da sua empresa.',
+      erro: _erro,
+      children: [
+        Form(
           key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
+          child: Column(
             children: [
-              SizedBox(
-                width: 128,
-                height: 128,
-                child: Image.asset('assets/images/logo1.png'),
-              ),
               TextFormField(
                 key: const Key('campo-email'),
-                style: const TextStyle(fontSize: 20, color: Colors.black),
-                decoration: const InputDecoration(
-                  labelText: 'Email:',
-                  hintText: 'Digite o Email',
-                ),
+                controller: _email,
                 keyboardType: TextInputType.emailAddress,
-                controller: _controllerEmail,
-                validator: (value) => (value == null || value.trim().isEmpty)
-                    ? 'Nenhum email fornecido'
-                    : null,
-              ),
-              TextFormField(
-                key: const Key('campo-senha'),
-                style: const TextStyle(fontSize: 20, color: Colors.black),
+                autofillHints: const [AutofillHints.email],
+                textInputAction: TextInputAction.next,
+                validator: validarEmail,
                 decoration: const InputDecoration(
-                  labelText: 'Senha:',
-                  hintText: 'Digite a senha',
+                  labelText: 'E-mail',
+                  prefixIcon: Icon(Icons.mail_outline),
                 ),
-                obscureText: true,
-                controller: _controllerSenha,
-                validator: (value) => (value == null || value.isEmpty)
-                    ? 'Nenhuma senha fornecida'
-                    : null,
               ),
-              const SizedBox(height: 30),
-              GradientButton(
-                label: 'Login',
-                iconAsset: 'assets/images/login1.png',
-                colors: const [Color(0xFFF58524), Color(0xFFF92B7F)],
-                onPressed: _enviando ? null : _entrar,
-              ),
-              const SizedBox(height: 20),
-              GradientButton(
-                label: 'Cadastre-se',
-                iconAsset: 'assets/images/cadastro.png',
-                colors: const [
-                  Color.fromARGB(255, 15, 0, 232),
-                  Color(0xFFF92B7F),
-                ],
-                onPressed: _abrirRegistro,
+              const SizedBox(height: 14),
+              CampoDeSenha(
+                key: const Key('campo-senha'),
+                controller: _senha,
+                label: 'Senha',
+                aoEnviar: _entrarComEmail,
+                validator: (v) =>
+                    (v == null || v.isEmpty) ? 'Digite a senha' : null,
               ),
             ],
           ),
         ),
-      ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: () =>
+                _abrir(PaginaRecuperarSenha(email: _email.text.trim())),
+            child: const Text('Esqueci minha senha'),
+          ),
+        ),
+        const SizedBox(height: 8),
+        FilledButton(
+          onPressed: _enviando ? null : _entrarComEmail,
+          child: RotuloOuProgresso('Entrar', ocupado: _enviando),
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 18),
+          child: Row(
+            children: [
+              Expanded(child: Divider()),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  'ou',
+                  style: TextStyle(color: AppColors.textoSuave),
+                ),
+              ),
+              Expanded(child: Divider()),
+            ],
+          ),
+        ),
+        OutlinedButton.icon(
+          onPressed: _enviando
+              ? null
+              : () => _executar((auth) => auth.signInWithGoogle()),
+          icon: const Icon(Icons.account_circle_outlined),
+          label: const Text('Continuar com Google'),
+        ),
+        const SizedBox(height: 20),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const Text(
+              'Ainda não tem conta?',
+              style: TextStyle(color: AppColors.textoSuave),
+            ),
+            TextButton(
+              onPressed: () => _abrir(const PaginaRegistro()),
+              child: const Text('Criar conta'),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

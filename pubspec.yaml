@@ -2,7 +2,7 @@ name: inventory_management
 description: Stock and employee management app with role-based access control, built with Flutter and Firebase.
 publish_to: 'none'
 
-version: 1.0.0+1
+version: 2.0.0+2
 
 environment:
   sdk: ^3.0.0
@@ -13,9 +13,11 @@ dependencies:
   firebase_core: ^5.3.0
   flutter:
     sdk: flutter
-  google_fonts: ^9.0.0
+  google_sign_in: ^7.2.0
   intl: ^0.20.3
   material_ui: ^1.14.0
+  mobile_scanner: ^7.5.1
+  share_plus: ^13.3.1
 
 dev_dependencies:
   fake_cloud_firestore: ^4.5.0
@@ -25,16 +27,3 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-
-  assets:
-    - assets/images/logo1.png
-    - assets/images/login1.png
-    - assets/images/cadastro.png
-    - assets/images/check.png
-    - assets/images/welcome.png
-    - assets/images/estoque.png
-    - assets/images/funcionarios.png
-    - assets/images/bra.png
-    - assets/images/logo.jpg
-    - assets/images/logo2.png
-    - assets/images/nopic.png

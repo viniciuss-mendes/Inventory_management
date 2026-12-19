@@ -47,21 +47,86 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    function movementPath(id) {
+      return /databases/$(database)/documents/movimentacoes/$(id);
+    }
+
+    function productPath(id) {
+      return /databases/$(database)/documents/estoque/$(id);
+    }
+
     match /estoque/{productId} {
+      function validProduct(d) {
+        return d.keys().hasAll(['nome', 'setor', 'quantidade', 'ultimaMovimentacao'])
+          && d.keys().hasOnly(['nome', 'setor', 'codigo', 'minimo', 'custo', 'lote',
+            'fabricacao', 'validade', 'quantidade', 'ultimaMovimentacao'])
+          && d.nome is string && d.nome.size() > 0 && d.nome.size() <= 200
+          && d.setor is string && d.setor.size() <= 200
+          && d.quantidade is int && d.quantidade >= 0
+          && d.ultimaMovimentacao is string
+          && d.get('codigo', '') is string
+          && d.get('minimo', 0) is int && d.get('minimo', 0) >= 0
+          && d.get('custo', 0) is number && d.get('custo', 0) >= 0
+          && d.get('lote', 0) is int
+          && d.get('fabricacao', request.time) is timestamp
+          && d.get('validade', request.time) is timestamp;
+      }
+
+      // The quantity must be explained by a history entry written in the same
+      // transaction. An old entry cannot be reused.
+      function hasMovement(d) {
+        return !exists(movementPath(d.ultimaMovimentacao))
+          && existsAfter(movementPath(d.ultimaMovimentacao))
+          && getAfter(movementPath(d.ultimaMovimentacao)).data.produtoId == productId
+          && getAfter(movementPath(d.ultimaMovimentacao)).data.saldo == d.quantidade;
+      }
+
+      function changed() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+
       allow read: if canManageStock();
 
       allow create: if canManageStock()
-        && request.resource.data.keys().hasOnly(
-          ['nome', 'setor', 'lote', 'quantidade', 'fabricacao', 'validade'])
-        && request.resource.data.nome is string
-        && request.resource.data.setor is string
-        && request.resource.data.lote is int
-        && request.resource.data.quantidade is int
-        && request.resource.data.quantidade >= 0
-        && request.resource.data.fabricacao is timestamp
-        && request.resource.data.validade is timestamp;
+        && validProduct(request.resource.data)
+        && hasMovement(request.resource.data);
 
-      // The app only reads and adds products for now.
+      // Either edit the details or move the stock, never both at once.
+      allow update: if canManageStock()
+        && validProduct(request.resource.data)
+        && (!changed().hasAny(['quantidade', 'ultimaMovimentacao'])
+          || (changed().hasOnly(['quantidade', 'ultimaMovimentacao'])
+            && changed().hasAll(['ultimaMovimentacao'])
+            && hasMovement(request.resource.data)));
+
+      allow delete: if isAdmin();
+    }
+
+    // Stock history. Entries are permanent: nobody edits or deletes them.
+    match /movimentacoes/{movementId} {
+      function previousQuantity(productId) {
+        return exists(productPath(productId)) ? get(productPath(productId)).data.quantidade : 0;
+      }
+
+      function validMovement(d) {
+        return d.keys().hasOnly(['produtoId', 'produtoNome', 'tipo', 'quantidade', 'saldo',
+            'motivo', 'usuarioId', 'usuarioNome', 'data'])
+          && d.usuarioId == request.auth.uid
+          && d.usuarioNome == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.nome
+          && d.data == request.time
+          && d.motivo is string && d.motivo.size() > 0 && d.motivo.size() <= 200
+          && d.quantidade is int
+          && d.saldo is int && d.saldo >= 0
+          && ((d.tipo == 'entrada' && d.quantidade > 0)
+            || (d.tipo == 'saida' && d.quantidade < 0)
+            || d.tipo == 'ajuste')
+          && getAfter(productPath(d.produtoId)).data.nome == d.produtoNome
+          && getAfter(productPath(d.produtoId)).data.ultimaMovimentacao == movementId
+          && d.saldo == previousQuantity(d.produtoId) + d.quantidade;
+      }
+
+      allow read: if canManageStock();
+      allow create: if canManageStock() && validMovement(request.resource.data);
       allow update, delete: if false;
     }
 

@@ -3,6 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../models/app_user.dart';
 import '../models/user_role.dart';
 import '../services/services.dart';
+import '../theme/app_theme.dart';
+import '../widgets/avatar.dart';
+import '../widgets/estados.dart';
+import '../widgets/itens.dart';
+import '../widgets/layout_autenticacao.dart' show RotuloOuProgresso;
 
 /// Shows a user and lets an administrator change their role.
 class PaginaUser extends StatefulWidget {
@@ -15,133 +20,100 @@ class PaginaUser extends StatefulWidget {
 }
 
 class _PaginaUserState extends State<PaginaUser> {
-  late final Future<AppUser?> _user;
+  late final Stream<AppUser?> _user;
   UserRole? _roleEscolhido;
   bool _salvando = false;
 
   @override
   void initState() {
     super.initState();
-    _user = Services.read(context).users.getById(widget.userId);
+    _user = Services.read(context).users.watchById(widget.userId);
   }
 
-  Future<void> _salvar(AppUser user) async {
-    final role = _roleEscolhido;
-    if (role == null || role == user.role || _salvando) return;
+  Future<void> _salvar(AppUser user, UserRole role) async {
+    if (_salvando) return;
+    if (role == UserRole.admin) {
+      final ok = await confirmar(
+        context,
+        titulo: 'Tornar administrador?',
+        mensagem: '${user.name} vai poder excluir produtos e mudar a função '
+            'de outras pessoas.',
+        acao: 'Confirmar',
+      );
+      if (!ok || !mounted) return;
+    }
 
-    final services = Services.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     setState(() => _salvando = true);
-
     try {
-      await services.users.updateRole(user.id, role);
-      messenger.showSnackBar(
-        SnackBar(content: Text('Função alterada para ${role.label}')),
-      );
-      if (mounted) Navigator.pop(context);
-    } catch (_) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Não foi possível alterar a função.')),
-      );
-    } finally {
-      if (mounted) setState(() => _salvando = false);
+      await Services.read(context).users.updateRole(user.id, role);
+      if (!mounted) return;
+      mostrarAviso(context, 'Função alterada para ${role.label}');
+      Navigator.pop(context);
+    } on Exception {
+      if (!mounted) return;
+      mostrarAviso(context, 'Não foi possível alterar a função.');
+      setState(() => _salvando = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<AppUser?>(
-      future: _user,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return const Scaffold(
-            body: Center(child: Text('Algo deu errado. Tente novamente.')),
-          );
-        }
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
-
-        final user = snapshot.data;
-        if (user == null) {
-          return const Scaffold(
-            body: Center(child: Text('Usuário não encontrado')),
-          );
-        }
-
-        final role = _roleEscolhido ?? user.role;
-        return Scaffold(
-          appBar: AppBar(title: Text(user.name), centerTitle: true),
-          body: ListView(
-            padding: const EdgeInsets.all(20),
+    return Scaffold(
+      appBar: AppBar(title: const Text('Membro da equipe')),
+      body: ConteudoDeStream<AppUser?>(
+        stream: _user,
+        builder: (context, user) {
+          if (user == null) {
+            return const EstadoVazio(
+              icone: Icons.person_off_outlined,
+              titulo: 'Usuário não encontrado',
+            );
+          }
+          final role = _roleEscolhido ?? user.role;
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-              const Center(
-                child: CircleAvatar(
-                  radius: 75,
-                  backgroundImage: AssetImage('assets/images/nopic.png'),
+              Center(child: Avatar(usuario: user, raio: 40)),
+              const SizedBox(height: 14),
+              Text(
+                user.name,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              Text(
+                user.email,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppColors.textoSuave),
+              ),
+              const TituloDeSecao('Função'),
+              Card(
+                child: Column(
+                  children: [
+                    for (final r in UserRole.values)
+                      ListTile(
+                        selected: r == role,
+                        leading: Icon(
+                          r == role
+                              ? Icons.radio_button_checked
+                              : Icons.radio_button_off,
+                        ),
+                        title: Text(r.label),
+                        subtitle: Text(r.descricao),
+                        onTap: () => setState(() => _roleEscolhido = r),
+                      ),
+                  ],
                 ),
               ),
               const SizedBox(height: 20),
-              _Linha(rotulo: 'Nome', valor: user.name),
-              _Linha(rotulo: 'E-mail', valor: user.email),
-              _Linha(rotulo: 'Função', valor: user.role.label),
-              const SizedBox(height: 20),
-              const Text('Alterar função', style: TextStyle(fontSize: 15)),
-              const SizedBox(height: 8),
-              SegmentedButton<UserRole>(
-                key: const Key('seletor-funcao'),
-                segments: [
-                  for (final r in UserRole.values)
-                    ButtonSegment(value: r, label: Text(r.label)),
-                ],
-                selected: {role},
-                onSelectionChanged: (selecao) {
-                  setState(() => _roleEscolhido = selecao.first);
-                },
-              ),
-              const SizedBox(height: 20),
-              Center(
-                child: ElevatedButton(
-                  onPressed: (_salvando || role == user.role)
-                      ? null
-                      : () => _salvar(user),
-                  child: const Text('Salvar'),
-                ),
+              FilledButton(
+                onPressed: _salvando || role == user.role
+                    ? null
+                    : () => _salvar(user, role),
+                child: RotuloOuProgresso('Salvar', ocupado: _salvando),
               ),
             ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _Linha extends StatelessWidget {
-  const _Linha({required this.rotulo, required this.valor});
-
-  final String rotulo;
-  final String valor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: Colors.white,
-      margin: const EdgeInsets.only(bottom: 1),
-      padding: const EdgeInsets.all(10),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(rotulo, style: const TextStyle(fontSize: 15)),
-          Flexible(
-            child: Text(
-              valor,
-              textAlign: TextAlign.end,
-              style: const TextStyle(fontSize: 12),
-            ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
