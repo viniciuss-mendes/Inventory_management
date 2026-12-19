@@ -44,3 +44,13 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Secrets and platform credentials (never commit)
+google-services.json
+GoogleService-Info.plist
+key.properties
+*.jks
+*.keystore
+.env
+.env.*
+!google-services.json.example
