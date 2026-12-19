@@ -7,6 +7,9 @@ import '../models/user_role.dart';
 abstract class UserRepository {
   Future<AppUser?> getById(String id);
 
+  /// Follows a profile, so a role change applies without signing in again.
+  Stream<AppUser?> watchById(String id);
+
   /// Users that an administrator can manage: pending and employees.
   Stream<List<AppUser>> watchManageable();
 
@@ -28,6 +31,14 @@ class FirestoreUserRepository implements UserRepository {
     final data = doc.data();
     if (!doc.exists || data == null) return null;
     return AppUser.fromMap(doc.id, data);
+  }
+
+  @override
+  Stream<AppUser?> watchById(String id) {
+    return _collection.doc(id).snapshots().map((doc) {
+      final data = doc.data();
+      return data == null ? null : AppUser.fromMap(doc.id, data);
+    });
   }
 
   @override

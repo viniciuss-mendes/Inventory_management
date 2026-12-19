@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 /// Why an authentication attempt failed, in terms the UI understands.
 enum AuthFailure {
@@ -6,7 +7,28 @@ enum AuthFailure {
   invalidEmail,
   emailInUse,
   weakPassword,
-  unknown,
+  tooManyRequests,
+  network,
+
+  /// The user closed the Google account picker.
+  canceled,
+
+  /// The sign-in method is not enabled or configured for this project.
+  notConfigured,
+  unknown;
+
+  String get mensagem => switch (this) {
+        invalidCredentials => 'E-mail ou senha incorretos.',
+        invalidEmail => 'E-mail mal formatado.',
+        emailInUse => 'Este e-mail já está sendo utilizado.',
+        weakPassword => 'A senha deve ter pelo menos 6 caracteres.',
+        tooManyRequests =>
+          'Muitas tentativas. Aguarde alguns minutos e tente de novo.',
+        network => 'Sem conexão. Verifique sua internet.',
+        canceled => 'Login cancelado.',
+        notConfigured => 'Este tipo de login ainda não está disponível.',
+        unknown => 'Algo deu errado. Tente novamente.',
+      };
 }
 
 class AuthException implements Exception {
@@ -18,57 +40,144 @@ class AuthException implements Exception {
   String toString() => 'AuthException($failure)';
 }
 
-/// Email and password authentication.
-abstract class AuthRepository {
-  /// Signs in and returns the id of the signed-in user.
-  Future<String> signIn({required String email, required String password});
+/// The signed-in account, before its profile is loaded.
+class AuthUser {
+  const AuthUser({required this.id, required this.email, this.name = ''});
 
-  /// Creates an account and returns the id of the new user.
+  final String id;
+  final String email;
+
+  /// Name given by the provider (Google). Empty for email accounts.
+  final String name;
+}
+
+abstract class AuthRepository {
+  /// The signed-in account, or null. Emits again on every sign in and out, and
+  /// remembers the session between app launches.
+  Stream<AuthUser?> watchUser();
+
+  Future<void> signIn({required String email, required String password});
+
+  /// Signs in with a Google account, creating the account on first use.
+  Future<void> signInWithGoogle();
+
+  /// Creates an account, signs in and returns the id of the new user.
   Future<String> register({required String email, required String password});
+
+  /// Emails a link to choose a new password.
+  ///
+  /// Succeeds for unknown emails too, so nobody can probe who has an account.
+  Future<void> sendPasswordReset(String email);
 
   Future<void> signOut();
 }
 
 class FirebaseAuthRepository implements AuthRepository {
-  FirebaseAuthRepository({FirebaseAuth? auth})
-      : _auth = auth ?? FirebaseAuth.instance;
+  FirebaseAuthRepository({FirebaseAuth? auth, GoogleSignIn? google})
+      : _auth = auth ?? FirebaseAuth.instance,
+        _google = google ?? GoogleSignIn.instance;
 
   final FirebaseAuth _auth;
+  final GoogleSignIn _google;
+  Future<void>? _googleReady;
 
   @override
-  Future<String> signIn({
-    required String email,
-    required String password,
-  }) async {
-    try {
-      final credential = await _auth.signInWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-      return credential.user!.uid;
-    } on FirebaseAuthException catch (e) {
-      throw AuthException(_failureFor(e.code));
-    }
+  Stream<AuthUser?> watchUser() {
+    return _auth.authStateChanges().map(
+          (user) => user == null
+              ? null
+              : AuthUser(
+                  id: user.uid,
+                  email: user.email ?? '',
+                  name: user.displayName ?? '',
+                ),
+        );
   }
 
   @override
-  Future<String> register({
-    required String email,
-    required String password,
-  }) async {
-    try {
+  Future<void> signIn({required String email, required String password}) {
+    return _guard(
+      () => _auth.signInWithEmailAndPassword(email: email, password: password),
+    );
+  }
+
+  @override
+  Future<void> signInWithGoogle() {
+    return _guard(() async {
+      await _ensureGoogleReady();
+      final account = await _google.authenticate();
+      final idToken = account.authentication.idToken;
+      if (idToken == null) {
+        throw const AuthException(AuthFailure.notConfigured);
+      }
+      await _auth.signInWithCredential(
+        GoogleAuthProvider.credential(idToken: idToken),
+      );
+    });
+  }
+
+  @override
+  Future<String> register({required String email, required String password}) {
+    return _guard(() async {
       final credential = await _auth.createUserWithEmailAndPassword(
         email: email,
         password: password,
       );
       return credential.user!.uid;
-    } on FirebaseAuthException catch (e) {
-      throw AuthException(_failureFor(e.code));
-    }
+    });
   }
 
   @override
-  Future<void> signOut() => _auth.signOut();
+  Future<void> sendPasswordReset(String email) {
+    return _guard(() async {
+      try {
+        await _auth.sendPasswordResetEmail(email: email);
+      } on FirebaseAuthException catch (e) {
+        if (e.code != 'user-not-found') rethrow;
+      }
+    });
+  }
+
+  @override
+  Future<void> signOut() async {
+    await _auth.signOut();
+    try {
+      // Forget the Google account, so the next sign in asks which one to use.
+      await _ensureGoogleReady();
+      await _google.signOut();
+    } on Exception {
+      // The app session is already closed, which is what matters.
+    }
+  }
+
+  Future<void> _ensureGoogleReady() async {
+    try {
+      await (_googleReady ??= _google.initialize());
+    } catch (_) {
+      _googleReady = null;
+      rethrow;
+    }
+  }
+
+  static Future<T> _guard<T>(Future<T> Function() action) async {
+    try {
+      return await action();
+    } on FirebaseAuthException catch (e) {
+      throw AuthException(_failureFor(e.code));
+    } on GoogleSignInException catch (e) {
+      throw AuthException(
+        switch (e.code) {
+          GoogleSignInExceptionCode.canceled ||
+          GoogleSignInExceptionCode.interrupted =>
+            AuthFailure.canceled,
+          GoogleSignInExceptionCode.clientConfigurationError ||
+          GoogleSignInExceptionCode.providerConfigurationError =>
+            AuthFailure.notConfigured,
+          _ => AuthFailure.unknown,
+        },
+      );
+    }
+  }
 
   static AuthFailure _failureFor(String code) {
     switch (code) {
@@ -82,6 +191,12 @@ class FirebaseAuthRepository implements AuthRepository {
         return AuthFailure.emailInUse;
       case 'weak-password':
         return AuthFailure.weakPassword;
+      case 'too-many-requests':
+        return AuthFailure.tooManyRequests;
+      case 'network-request-failed':
+        return AuthFailure.network;
+      case 'operation-not-allowed':
+        return AuthFailure.notConfigured;
       default:
         return AuthFailure.unknown;
     }

@@ -20,6 +20,13 @@ enum UserRole {
     );
   }
 
+  /// What the role allows, for the screen where an administrator picks one.
+  String get descricao => switch (this) {
+        pending => 'Não acessa nada até ser aprovado',
+        employee => 'Consulta e movimenta o estoque',
+        admin => 'Gerencia o estoque e a equipe',
+      };
+
   bool get canManageStock =>
       this == UserRole.employee || this == UserRole.admin;
 
