@@ -1,19 +1,12 @@
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/material.dart';
-import'package:lps_app/pages/pagina_login.dart';
+import 'package:material_ui/material_ui.dart';
 
-void main() async{
+import 'app.dart';
+import 'services/services.dart';
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
 
-  runApp(MaterialApp(
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      primarySwatch: Colors.deepOrange,
-      brightness: Brightness.light,
-      scaffoldBackgroundColor: Colors.grey[200],
-    ),
-    home: PaginaLogin(),
-  ));
+  runApp(Services.firebase(child: const InventoryApp()));
 }
-

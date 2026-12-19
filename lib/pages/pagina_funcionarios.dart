@@ -1,100 +1,69 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../models/app_user.dart';
+import '../services/services.dart';
 import 'pagina_user.dart';
 
 class PaginaFuncionarios extends StatefulWidget {
+  const PaginaFuncionarios({super.key});
+
   @override
-  _PaginaFuncionariosState createState() => _PaginaFuncionariosState();
+  State<PaginaFuncionarios> createState() => _PaginaFuncionariosState();
 }
 
 class _PaginaFuncionariosState extends State<PaginaFuncionarios> {
+  late final Stream<List<AppUser>> _usuarios;
+
+  @override
+  void initState() {
+    super.initState();
+    _usuarios = Services.read(context).users.watchManageable();
+  }
 
   @override
   Widget build(BuildContext context) {
-
-    FirebaseFirestore db = FirebaseFirestore.instance;
-    var snap = db.collection("users")
-        .where("role", whereIn: ["Aguardando permissão", "Funcionário"])
-        .snapshots();
-
     return Scaffold(
-        appBar: AppBar(
-          title: Text("Funcionários"),
-          centerTitle: true,
-        ),
-        body: StreamBuilder(
-            stream: snap,
-            builder: (
-                BuildContext context,
-                AsyncSnapshot<QuerySnapshot> snapshot
-                ){
-              if(snapshot.hasError){
-                return Center(child: Text('Error: ${snapshot.error}'));
-              }
+      appBar: AppBar(title: const Text('Funcionários'), centerTitle: true),
+      body: StreamBuilder<List<AppUser>>(
+        stream: _usuarios,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(child: Text('Erro: ${snapshot.error}'));
+          }
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
 
-              if(snapshot.connectionState == ConnectionState.waiting){
-                return Center(child: CircularProgressIndicator());
-              }
+          final usuarios = snapshot.data!;
+          if (usuarios.isEmpty) {
+            return const Center(child: Text('Nada por aqui ainda'));
+          }
 
-              if(snapshot.data.docs.length == 0){
-                return Center(child: Text('Nada por aqui ainda'));
-              }
-
-              return ListView.builder(
-                itemCount: snapshot.data.docs.length,
-                itemBuilder: (BuildContext context, int i){
-                  var item = snapshot.data.docs[i];
-                  return GestureDetector(
-                    onTap: (){
-                      print(item.id);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (context) => PaginaUser(idContato: item.id)
-                        ),
-                      );
-                    },
-                    child: Card(
-                      child: Padding(padding: EdgeInsets.all(10.0),
-                        child: Row(
-                          children: <Widget>[
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: <Widget>[
-                                Text(
-                                  "E-mail: ",
-                                  style: TextStyle(fontSize: 12),
-                                ),
-                                Text(
-                                  "Função Atual: ",
-                                  style: TextStyle(fontSize: 12),
-                                ),
-                              ],
-                            ),
-                            Padding(padding: EdgeInsets.only(left: 12)),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Text(
-                                  item['email'],
-                                  style: TextStyle(fontSize: 12),
-                                ),
-                                Text(
-                                  item['role'],
-                                  style: TextStyle(fontSize: 12),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+          return ListView.builder(
+            itemCount: usuarios.length,
+            itemBuilder: (context, i) {
+              final usuario = usuarios[i];
+              return Card(
+                child: ListTile(
+                  title:
+                      Text(usuario.name.isEmpty ? usuario.email : usuario.name),
+                  subtitle: Text('${usuario.email}\n${usuario.role.label}'),
+                  isThreeLine: true,
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => PaginaUser(userId: usuario.id),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               );
-            }
-        )
+            },
+          );
+        },
+      ),
     );
   }
 }
