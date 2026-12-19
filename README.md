@@ -63,12 +63,13 @@ Firestore collections:
 
 ### Firebase setup
 
-The Firebase configuration file is **not committed** to this repository, because it identifies a specific Firebase project.
+The Firebase configuration file is **not committed** to this repository, because it identifies a specific Firebase project. The app has no project id in its code: it connects to whichever project `google-services.json` belongs to.
 
-1. Register an Android app in the [Firebase console](https://console.firebase.google.com/) using the package name `pucminas.br.lps_app`.
-2. Download the generated `google-services.json`.
-3. Place it at `android/app/google-services.json`. A template is available at `android/app/google-services.json.example`.
-4. The first administrator must be set by hand: register in the app, then change the `role` field of your document in the `users` collection to `Administrador`.
+1. Create a project in the [Firebase console](https://console.firebase.google.com/).
+2. Register an Android app in that project using the package name `pucminas.br.lps_app`.
+3. Download the generated `google-services.json` and place it at `android/app/google-services.json`. A template is available at `android/app/google-services.json.example`.
+4. With the [Firebase CLI](https://firebase.google.com/docs/cli), run `firebase deploy --only firestore,auth --project <your-project-id>`. It creates the Firestore database if needed (create it in the console first if you want a specific region), publishes `firestore.rules` and enables email/password sign-in.
+5. The first administrator must be set by hand: register in the app, then change the `role` field of your document in the `users` collection to `Administrador`.
 
 ### Run
 
@@ -98,7 +99,7 @@ The same three steps run on every push and pull request through [GitHub Actions]
 - The Android project was regenerated with the current Flutter template (Gradle 9, Kotlin, Google Services plugin) and builds a debug APK. The app has **not** been run on a device or emulator since the migration, so the Firebase flows are verified only by tests against fakes.
 - The iOS project dates from 2022 and has not been migrated.
 - Releases are signed with the debug key; configure your own signing before publishing.
-- No Firestore security rules are versioned in this repository. Configure them in the Firebase console so that only administrators can change roles.
+- The Firestore rules in `firestore.rules` were tested against the local emulator, but not yet against the app running on a device.
 
 ## Roadmap
 
@@ -110,11 +111,11 @@ The same three steps run on every push and pull request through [GitHub Actions]
 - [x] Migrate the Android project and build a debug APK
 - [ ] Run the app on a device or emulator and add screenshots
 - [ ] Migrate the iOS project
-- [ ] Version Firestore security rules
+- [x] Version Firestore security rules
 
 ## Security
 
-Never commit `google-services.json`, `GoogleService-Info.plist`, keystores or `.env` files. They are listed in `.gitignore`. Restrict the Firebase API key to this app in the Google Cloud console and protect Firestore with security rules.
+Never commit `google-services.json`, `GoogleService-Info.plist`, keystores or `.env` files. They are listed in `.gitignore`. Restrict the Firebase API key to this app in the Google Cloud console and deploy `firestore.rules` to protect Firestore.
 
 ## License
 

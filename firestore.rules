@@ -1,0 +1,72 @@
+rules_version = '2';
+
+// Roles are stored in users/{uid}.role. The values match lib/models/user_role.dart.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function roleOf(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data.role;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && roleOf(request.auth.uid) == 'Administrador';
+    }
+
+    function canManageStock() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && roleOf(request.auth.uid) in ['Funcionário', 'Administrador'];
+    }
+
+    match /users/{userId} {
+      // A user reads their own profile; administrators read everyone's.
+      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
+
+      // Sign-up: a user creates only their own profile, always as pending.
+      // Nobody can create a profile with a higher role.
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['nome', 'email', 'role'])
+        && request.resource.data.role == 'Aguardando permissão'
+        && request.resource.data.nome is string
+        && request.resource.data.email == request.auth.token.email;
+
+      // Only administrators change roles, never their own, and nothing else.
+      allow update: if isAdmin()
+        && request.auth.uid != userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+        && request.resource.data.role in
+          ['Aguardando permissão', 'Funcionário', 'Administrador'];
+
+      allow delete: if false;
+    }
+
+    match /estoque/{productId} {
+      allow read: if canManageStock();
+
+      allow create: if canManageStock()
+        && request.resource.data.keys().hasOnly(
+          ['nome', 'setor', 'lote', 'quantidade', 'fabricacao', 'validade'])
+        && request.resource.data.nome is string
+        && request.resource.data.setor is string
+        && request.resource.data.lote is int
+        && request.resource.data.quantidade is int
+        && request.resource.data.quantidade >= 0
+        && request.resource.data.fabricacao is timestamp
+        && request.resource.data.validade is timestamp;
+
+      // The app only reads and adds products for now.
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
