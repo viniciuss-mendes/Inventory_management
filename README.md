@@ -4,7 +4,7 @@
 
 A mobile app built with **Flutter** and **Firebase** for managing a company's stock and its employees, with role-based access control.
 
-> **Status:** the Dart code is migrated to Dart 3 with null safety, has a data layer and automated tests. The Android and iOS native projects have not been migrated yet. See [known issues](#known-issues).
+> **Status:** the app is migrated to Dart 3 with null safety, has a data layer and automated tests, and the Android project builds a debug APK. It has not been run on a device or emulator yet, and the iOS project has not been migrated. See [known issues](#known-issues).
 
 ## Features
 
@@ -58,6 +58,7 @@ Firestore collections:
 ### Prerequisites
 
 - [Flutter SDK](https://docs.flutter.dev/get-started/install) 3.x (Dart 3 or newer)
+- JDK 17 and the Android SDK (to build for Android)
 - A Firebase project with **Authentication** (email/password) and **Cloud Firestore** enabled
 
 ### Firebase setup
@@ -76,6 +77,12 @@ flutter pub get
 flutter run
 ```
 
+To build a debug APK:
+
+```bash
+flutter build apk --debug
+```
+
 ## Tests and quality
 
 ```bash
@@ -88,7 +95,9 @@ The same three steps run on every push and pull request through [GitHub Actions]
 
 ## Known issues
 
-- The Android and iOS native projects (Gradle, Android Gradle Plugin, Xcode) date from 2022 and have not been migrated to work with the current Flutter and Firebase plugins. The Dart code is verified by static analysis and tests, but the app has not been built or run on a device or emulator since the migration.
+- The Android project was regenerated with the current Flutter template (Gradle 9, Kotlin, Google Services plugin) and builds a debug APK. The app has **not** been run on a device or emulator since the migration, so the Firebase flows are verified only by tests against fakes.
+- The iOS project dates from 2022 and has not been migrated.
+- Releases are signed with the debug key; configure your own signing before publishing.
 - No Firestore security rules are versioned in this repository. Configure them in the Firebase console so that only administrators can change roles.
 
 ## Roadmap
@@ -98,9 +107,10 @@ The same three steps run on every push and pull request through [GitHub Actions]
 - [x] Extract a data layer (repositories) from the screens
 - [x] Add unit and widget tests
 - [x] Set up continuous integration
-- [ ] Migrate the Android and iOS projects and verify a device build
+- [x] Migrate the Android project and build a debug APK
+- [ ] Run the app on a device or emulator and add screenshots
+- [ ] Migrate the iOS project
 - [ ] Version Firestore security rules
-- [ ] Add screenshots to this README
 
 ## Security
 
