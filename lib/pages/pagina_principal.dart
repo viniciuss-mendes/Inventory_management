@@ -5,7 +5,7 @@ import 'pagina_estoque.dart';
 import 'pagina_funcionarios.dart';
 import 'pagina_login.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'CustomShape.dart';
+import 'custom_shape.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class PaginaPrincipal extends StatefulWidget {

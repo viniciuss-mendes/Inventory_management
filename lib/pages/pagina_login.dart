@@ -5,7 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lps_app/pages/pagina_registro.dart';
 import 'pagina_principal.dart';
-import 'CustomShape.dart';
+import 'custom_shape.dart';
 import 'package:new_gradient_app_bar/new_gradient_app_bar.dart';
 import 'package:flutter/cupertino.dart';
 
