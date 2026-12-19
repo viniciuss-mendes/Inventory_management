@@ -1,43 +1,63 @@
 # Inventory Management
 
+[![CI](https://github.com/viniciuss-mendes/Inventory_management/actions/workflows/ci.yml/badge.svg)](https://github.com/viniciuss-mendes/Inventory_management/actions/workflows/ci.yml)
+
 A mobile app built with **Flutter** and **Firebase** for managing a company's stock and its employees, with role-based access control.
 
-> **Status:** legacy project, being modernized. See the [roadmap](#roadmap) and [known issues](#known-issues).
+> **Status:** the Dart code is migrated to Dart 3 with null safety, has a data layer and automated tests. The Android and iOS native projects have not been migrated yet. See [known issues](#known-issues).
 
 ## Features
 
-- **Authentication** with email and password (Firebase Authentication).
-- **Self-registration with approval:** new users start as `Aguardando permissão` (pending) until an administrator grants them a role.
-- **Role-based access:** `Administrador` (administrator) and `Funcionário` (employee) see different screens and actions.
-- **Stock control:** list and add products, each with name, quantity, sector, batch number, manufacturing date and expiry date, stored in Cloud Firestore.
-- **Employee management** (administrators only): list users and change their permissions.
+- **Authentication** with email and password (Firebase Authentication), including sign out.
+- **Self-registration with approval:** new users start as `Aguardando permissão` (pending) and see no actions until an administrator grants them a role.
+- **Role-based access:**
+  - `Funcionário` (employee): manages the stock.
+  - `Administrador` (administrator): manages the stock and the employees.
+- **Stock control:** list products in real time and add new ones (name, sector, batch number, quantity, manufacturing date and expiry date). Expired products are flagged.
+- **Employee management** (administrators only): list pending users and employees and change their role.
 
 ## Tech stack
 
 | Layer | Technology |
 |---|---|
-| App | Flutter, Dart |
+| App | Flutter 3, Dart 3 (null safety) |
 | Authentication | Firebase Authentication |
 | Database | Cloud Firestore |
-| UI | Material, Google Fonts, gradient app bar |
+| Testing | `flutter_test`, `fake_cloud_firestore` |
+| CI | GitHub Actions |
 
-## Project structure
+## Architecture
+
+Screens never talk to Firebase directly. They depend on small repository interfaces that are provided through an `InheritedWidget` (`Services`). Production wires them to Firebase; tests wire them to in-memory fakes.
 
 ```text
 lib/
-├── main.dart          # App entry point and Firebase initialization
-├── models/            # Data models (Produto)
-└── pages/             # Screens: login, register, home, stock, add product, employees, user
-assets/images/         # Icons and illustrations
-android/ ios/          # Platform projects
-test/                  # Widget tests
+├── main.dart            # Initializes Firebase and starts the app
+├── app.dart             # MaterialApp and theme
+├── models/              # Plain Dart models: Produto, AppUser, UserRole
+├── repositories/        # AuthRepository, UserRepository, ProductRepository (+ Firebase implementations)
+├── services/            # Services: dependency provider for the widget tree
+├── pages/               # Screens: login, register, home, stock, add product, employees, user
+└── widgets/             # Reusable UI: curved header, gradient button, message dialog
+test/
+├── models/              # Unit tests
+├── repositories/        # Repository tests against a fake Firestore
+├── pages/               # Widget tests of every screen
+└── helpers/             # In-memory fakes and a test app harness
 ```
+
+Firestore collections:
+
+| Collection | Document id | Fields |
+|---|---|---|
+| `users` | Firebase Auth uid | `nome`, `email`, `role` |
+| `estoque` | auto id | `nome`, `setor`, `lote`, `quantidade`, `fabricacao`, `validade` |
 
 ## Getting started
 
 ### Prerequisites
 
-- [Flutter SDK](https://docs.flutter.dev/get-started/install)
+- [Flutter SDK](https://docs.flutter.dev/get-started/install) 3.x (Dart 3 or newer)
 - A Firebase project with **Authentication** (email/password) and **Cloud Firestore** enabled
 
 ### Firebase setup
@@ -46,8 +66,8 @@ The Firebase configuration file is **not committed** to this repository, because
 
 1. Register an Android app in the [Firebase console](https://console.firebase.google.com/) using the package name `pucminas.br.lps_app`.
 2. Download the generated `google-services.json`.
-3. Place it at `android/app/google-services.json`. An empty template is available at `android/app/google-services.json.example`.
-4. Create the Firestore collections the app reads: `users` (documents keyed by the user's uid, with a `role` field) and `estoque` (products).
+3. Place it at `android/app/google-services.json`. A template is available at `android/app/google-services.json.example`.
+4. The first administrator must be set by hand: register in the app, then change the `role` field of your document in the `users` collection to `Administrador`.
 
 ### Run
 
@@ -56,20 +76,30 @@ flutter pub get
 flutter run
 ```
 
+## Tests and quality
+
+```bash
+dart format --output=none --set-exit-if-changed .
+flutter analyze
+flutter test
+```
+
+The same three steps run on every push and pull request through [GitHub Actions](.github/workflows/ci.yml).
+
 ## Known issues
 
-- The code imports the `http` package, but it is not declared in `pubspec.yaml`; the project does not build until it is added.
-- The Dart SDK constraint (`>=2.7.0 <3.0.0`) and the dependencies date from 2022. The code has not been migrated to null safety.
-- Firestore calls live inside the screens, without a separate data layer.
-- Test coverage is limited to the default Flutter widget test.
+- The Android and iOS native projects (Gradle, Android Gradle Plugin, Xcode) date from 2022 and have not been migrated to work with the current Flutter and Firebase plugins. The Dart code is verified by static analysis and tests, but the app has not been built or run on a device or emulator since the migration.
+- No Firestore security rules are versioned in this repository. Configure them in the Firebase console so that only administrators can change roles.
 
 ## Roadmap
 
-- [ ] Declare missing dependencies and migrate to Dart 3 with null safety
-- [ ] Update Flutter and Firebase packages
-- [ ] Extract a data layer (repositories) from the screens
-- [ ] Add unit and widget tests
-- [ ] Set up continuous integration (`flutter analyze` and `flutter test`)
+- [x] Declare missing dependencies and migrate to Dart 3 with null safety
+- [x] Update Flutter and Firebase packages
+- [x] Extract a data layer (repositories) from the screens
+- [x] Add unit and widget tests
+- [x] Set up continuous integration
+- [ ] Migrate the Android and iOS projects and verify a device build
+- [ ] Version Firestore security rules
 - [ ] Add screenshots to this README
 
 ## Security
