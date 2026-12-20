@@ -116,7 +116,7 @@ flutter analyze
 flutter test
 ```
 
-The security rules have their own tests, which need Node.js, Java 21 or newer and the [Firebase CLI](https://firebase.google.com/docs/cli):
+The security rules have their own tests, which need Node.js, Java 25 or newer and the [Firebase CLI](https://firebase.google.com/docs/cli):
 
 ```bash
 npm ci --prefix rules_test
