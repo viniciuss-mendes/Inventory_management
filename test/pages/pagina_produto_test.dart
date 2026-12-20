@@ -174,7 +174,12 @@ void main() {
         home: naSessao(
           (s) => PaginaFormularioProduto(
             sessao: s,
-            codigo: '789',
+            modelo: const Produto(
+              nome: '',
+              quantidade: 0,
+              setor: '',
+              codigo: '789',
+            ),
             setores: const ['Alimentos'],
           ),
         ),

@@ -100,6 +100,17 @@ jobs:
           channel: stable
           cache: true
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tool/leitor_web/package-lock.json
+
+      - name: Add the barcode reader
+        run: |
+          npm ci --prefix tool/leitor_web
+          npm run build --prefix tool/leitor_web
+
       # Everything is served from the same site, CanvasKit included, because the
       # page blocks requests to any other.
       - name: Build

@@ -3,32 +3,71 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../models/catalogo.dart';
+import '../models/item_do_catalogo.dart';
 import '../models/produto.dart';
 import '../theme/app_theme.dart';
 
-/// Picture of an item from the catalog. Purely decorative: the name of the item
-/// is always written next to it.
+/// Picture of an item: the photo of the product when there is one, or else a
+/// picture from the catalog. Purely decorative: the name of the item is always
+/// written next to it.
 class Foto extends StatelessWidget {
-  const Foto(this.imagem, {super.key, this.nome = '', required this.tamanho});
+  const Foto(
+    this.imagem, {
+    super.key,
+    this.nome = '',
+    this.reserva = '',
+    required this.tamanho,
+  });
 
   Foto.de(Produto produto, {Key? key, required double tamanho})
       : this(produto.imagem, nome: produto.nome, tamanho: tamanho, key: key);
 
+  Foto.doCatalogo(ItemDoCatalogo item, {Key? key, required double tamanho})
+      : this(
+          item.imagemDoProduto,
+          reserva: item.chave,
+          tamanho: tamanho,
+          key: key,
+        );
+
   final String imagem;
   final String nome;
+
+  /// Picture shown while the photo loads, or without a connection. The name
+  /// decides when it is empty.
+  final String reserva;
   final double tamanho;
 
   @override
   Widget build(BuildContext context) {
     final pixels = tamanho * MediaQuery.devicePixelRatioOf(context);
-    return Image.asset(
-      Catalogo.arquivo(imagem, nome: nome),
+    final foto = FotoDoProduto.ler(imagem);
+    final desenho = Image.asset(
+      Catalogo.arquivo(
+        Catalogo.chave(foto == null ? imagem : reserva, nome: nome),
+      ),
       width: tamanho,
       height: tamanho,
       // Decoded at the size it is shown, which saves memory in long lists.
       cacheWidth: math.min(512, pixels.ceil()),
       filterQuality: FilterQuality.medium,
       excludeFromSemantics: true,
+    );
+    if (foto == null) return desenho;
+    return Image.network(
+      foto.endereco(pixels <= 100 ? 100 : (pixels <= 200 ? 200 : 400)),
+      width: tamanho,
+      height: tamanho,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
+      excludeFromSemantics: true,
+      errorBuilder: (_, __, ___) => desenho,
+      frameBuilder: (_, imagem, quadro, __) => quadro == null
+          ? desenho
+          : ClipRRect(
+              borderRadius: BorderRadius.circular(tamanho * 0.14),
+              child: imagem,
+            ),
     );
   }
 }

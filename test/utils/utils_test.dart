@@ -43,4 +43,18 @@ void main() {
       '"Cabo ""USB""; 2m";"";"\'=1+1";;3;0;9,90;29,70;;01/05/2026',
     );
   });
+
+  test('a misread word differs by one letter', () {
+    for (final (a, b, esperado) in [
+      ('bauducca', 'bauducco', true),
+      ('mlho', 'milho', true),
+      ('milhos', 'milho', true),
+      ('milho', 'milho', false),
+      ('milho', 'molha', false),
+      ('milho', 'mil', false),
+    ]) {
+      expect(diferemEmUmaLetra(a, b), esperado, reason: '$a/$b');
+      expect(diferemEmUmaLetra(b, a), esperado, reason: '$b/$a');
+    }
+  });
 }

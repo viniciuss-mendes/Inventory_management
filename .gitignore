@@ -61,5 +61,8 @@ firebase-debug.log
 firestore-debug.log
 ui-debug.log
 
-# Node (rules_test)
+# Node
 node_modules/
+
+# Barcode reader of the web demo, copied by tool/leitor_web
+/web/leitor/

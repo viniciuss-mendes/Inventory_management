@@ -1,0 +1,240 @@
+Abacate	abacate
+Abacaxi	abacaxi
+Abobrinha	abobrinha
+Abóbora	abobora	kg
+Alface	verdura
+Alho	alho
+Banana	banana
+Batata	batata_inglesa	kg
+Batata-doce	batata	kg
+Berinjela	berinjela
+Beterraba	beterraba
+Brócolis	brocolis
+Cebola	cebola
+Cebolinha	verdura
+Cenoura	cenoura
+Coentro	verdura
+Couve	verdura
+Couve-flor	couve_flor
+Espinafre	verdura
+Gengibre	gengibre
+Goiaba	goiaba
+Kiwi	kiwi
+Laranja	laranja
+Limão	limao
+Maçã	maca
+Mamão	mamao
+Mandioca	batata	kg
+Manga	manga
+Maracujá	maracuja
+Melancia	melancia
+Melão	melao
+Mexerica	laranja
+Milho verde	milho
+Morango	morango
+Ovos	ovos
+Pepino	pepino
+Pera	pera
+Pimentão	pimentao
+Repolho	verdura
+Romã	roma
+Rúcula	verdura
+Salsinha	verdura
+Tomate	tomate_fresco
+Uva	uva
+Arroz	arroz	kg
+Arroz integral	arroz	kg
+Feijão carioca	feijao	kg
+Feijão preto	feijao	kg
+Lentilha	feijao	pct
+Grão-de-bico	feijao	pct
+Açúcar	acucar	kg
+Adoçante	acucar
+Sal	sal	kg
+Orégano	sal
+Pimenta-do-reino	sal
+Caldo de galinha	sal	cx
+Macarrão	macarrao	pct
+Macarrão instantâneo	macarrao	pct
+Lasanha	macarrao	cx
+Farinha de trigo	farinha	kg
+Farinha de mandioca	farinha	pct
+Farofa pronta	farinha	pct
+Fubá	farinha	pct
+Amido de milho	farinha	cx
+Tapioca	farinha	pct
+Fermento em pó	farinha
+Aveia em flocos	granola	pct
+Granola	granola	pct
+Castanhas	granola	pct
+Cereal matinal	cereal	cx
+Milho de pipoca	pipoca	pct
+Café em pó	cafe	pct
+Café em cápsulas	cafe	cx
+Café solúvel	cafe
+Chá	cha	cx
+Achocolatado em pó	achocolatado
+Leite em pó	leite_po
+Óleo de soja	oleo
+Azeite de oliva	azeite
+Vinagre	vinagre
+Molho de soja	vinagre
+Ketchup	molho
+Maionese	molho
+Mostarda	molho
+Molho de tomate	tomate
+Extrato de tomate	tomate
+Milho em conserva	lata
+Ervilha em conserva	lata
+Atum em lata	lata
+Sardinha em lata	lata
+Azeitona	lata
+Palmito	lata
+Leite condensado	lata
+Creme de leite	lata
+Leite de coco	lata
+Geleia	lata
+Mel	acucar
+Gelatina em pó	gelatina	cx
+Mistura para bolo	farinha	cx
+Pão de forma	pao	pct
+Pão francês	pao
+Pão de queijo	pao	pct
+Torrada	pao	pct
+Bolo	bolo
+Croissant	croissant
+Pizza	pao
+Leite integral	leite
+Leite desnatado	leite
+Leite sem lactose	leite
+Iogurte natural	iogurte
+Manteiga	margarina
+Margarina	margarina
+Requeijão	margarina
+Cream cheese	margarina
+Queijo mussarela	queijo	g
+Queijo minas	queijo
+Queijo parmesão ralado	queijo	pct
+Ricota	queijo
+Presunto	frios	g
+Peito de peru	frios	g
+Mortadela	frios	g
+Salame	frios	g
+Carne moída	carne	g
+Bife	carne	g
+Picanha	carne	kg
+Costela	carne	kg
+Carne de porco	carne	kg
+Bacon	carne	g
+Hambúrguer	carne	cx
+Frango inteiro	frango
+Peito de frango	frango	g
+Coxa de frango	frango	kg
+Peixe	peixe	g
+Salmão	peixe	g
+Tilápia	peixe	g
+Camarão	peixe	g
+Linguiça	linguica	pct
+Salsicha	linguica	pct
+Sorvete	sorvete
+Açaí	sorvete
+Polpa de fruta	suco	pct
+Batata frita congelada	salgadinho	pct
+Biscoito recheado	biscoito	pct
+Biscoito de água e sal	biscoito	pct
+Cookies	biscoito	pct
+Barra de cereal	granola
+Batata palha	salgadinho	pct
+Salgadinho	salgadinho	pct
+Amendoim	granola	pct
+Chocolate em barra	chocolate
+Bombom	chocolate	cx
+Balas	chocolate	pct
+Água mineral	agua
+Água com gás	agua
+Água de coco	suco
+Suco de laranja	suco
+Suco de uva	suco
+Refrigerante de cola	refrigerante
+Guaraná	refrigerante
+Energético	refrigerante
+Cerveja	cerveja
+Vinho	vinho
+Espumante	vinho
+Detergente	detergente
+Esponja de louça	esponja
+Palha de aço	esponja	pct
+Pano de chão	esponja
+Sabão em pó	sabao	cx
+Sabão líquido	amaciante
+Sabão em barra	sabonete	un	limpeza
+Amaciante	amaciante
+Água sanitária	alvejante
+Desinfetante	desinfetante
+Limpador multiuso	limpeza
+Desengordurante	limpeza
+Limpa vidros	limpeza
+Álcool 70%	galao
+Inseticida	limpeza
+Saco de lixo	caixa	pct	limpeza
+Papel-toalha	papel	pct	limpeza
+Guardanapo	papel	pct	limpeza
+Papel-alumínio	papel	un	limpeza
+Filtro de café	papel	cx	mercearia
+Fósforo	caixa	cx
+Vela	caixa	pct
+Papel higiênico	papel	pct
+Lenço de papel	papel	cx
+Shampoo	shampoo
+Condicionador	shampoo
+Sabonete	sabonete
+Sabonete líquido	shampoo
+Desodorante	shampoo
+Hidratante	shampoo
+Protetor solar	shampoo
+Creme dental	creme_dental
+Escova de dentes	creme_dental
+Fio dental	creme_dental
+Enxaguante bucal	creme_dental
+Aparelho de barbear	sabonete
+Absorvente	sabonete	pct
+Algodão	sabonete	pct
+Cotonete	sabonete	cx
+Fralda descartável	fralda	pct
+Lenço umedecido	fralda	pct
+Analgésico	remedio	cx
+Antitérmico	remedio	cx
+Antialérgico	remedio	cx
+Vitamina C	remedio
+Curativo adesivo	remedio	cx
+Soro fisiológico	remedio
+Termômetro	remedio
+Ração para cães	racao	pct
+Ração para gatos	racao	pct
+Sachê para gatos	racao
+Petisco para cães	racao	pct
+Areia para gatos	racao	pct
+Pilha AA	pilha
+Pilha AAA	pilha
+Bateria 9V	pilha
+Lâmpada LED	lampada
+Garrafa térmica	garrafa
+Caixa organizadora	organizador
+Pote plástico	organizador
+Caixa de papelão	caixa
+Parafusos	ferramenta	cx
+Pregos	ferramenta	cx
+Fita isolante	ferramenta
+Fita adesiva	ferramenta
+Martelo	ferramenta
+Jogo de chaves	ferramenta
+Furadeira	furadeira
+Tinta	galao	un	utilidades
+Adubo	jardim	pct
+Terra vegetal	jardim	pct
+Papel A4	caixa	pct
+Caneta	caixa
+Caderno	caixa
+Grampos	caixa	cx
+Copo descartável	caixa	pct
+Embalagem para presente	caixa

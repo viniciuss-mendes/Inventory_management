@@ -3,6 +3,9 @@ import 'package:inventory_management/app.dart';
 import 'package:inventory_management/models/app_user.dart';
 import 'package:inventory_management/models/espaco.dart';
 import 'package:inventory_management/pages/pagina_principal.dart';
+import 'package:inventory_management/repositories/catalogo_repository.dart';
+import 'package:inventory_management/services/leitor_de_foto.dart';
+import 'package:inventory_management/services/ouvinte.dart';
 import 'package:inventory_management/services/preferencias.dart';
 import 'package:inventory_management/services/services.dart';
 import 'package:inventory_management/services/sessao.dart';
@@ -25,6 +28,10 @@ Future<void> pumpApp(
   InMemoryListaRepository? lista,
   CompartilharArquivo? compartilhar,
   List<Mensagem>? enviadas,
+  CatalogoRepository? catalogo,
+  Ouvinte? ouvinte,
+  LerCodigo? escanear,
+  LerFoto? lerFoto,
 }) async {
   // A phone-sized, tall viewport so long forms fit without scrolling.
   prepararTela(tester, const Size(430, 1800));
@@ -39,6 +46,10 @@ Future<void> pumpApp(
       estoqueDe: (_) => estoque,
       listaDe: (_) => compras,
       preferencias: Preferencias(),
+      catalogo: catalogo ?? catalogoDeTeste(),
+      ouvinte: ouvinte,
+      escanear: escanear ?? (_) async => null,
+      lerFoto: lerFoto ?? (_) async => null,
       compartilhar: compartilhar ?? (_, __) async {},
       enviar: ({required para, required assunto, required texto}) async =>
           enviadas?.add((para: para, assunto: assunto, texto: texto)),

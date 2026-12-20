@@ -2,13 +2,15 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/catalogo.dart';
+import '../models/item_do_catalogo.dart';
 import '../models/produto.dart';
 import '../models/unidade.dart';
 import '../services/services.dart';
 import '../services/sessao.dart';
 import '../theme/app_theme.dart';
-import '../utils/formatos.dart';
+import '../utils/codigo_de_barras.dart';
 import '../utils/valores.dart';
+import '../widgets/campos.dart';
 import '../widgets/estados.dart';
 import '../widgets/foto.dart';
 import '../widgets/itens.dart';
@@ -23,15 +25,16 @@ class PaginaFormularioProduto extends StatefulWidget {
     super.key,
     required this.sessao,
     this.produto,
-    this.codigo = '',
+    this.modelo,
     this.setores = const [],
   });
 
   final Sessao sessao;
   final Produto? produto;
 
-  /// Barcode that was just scanned, for a new product.
-  final String codigo;
+  /// What is already known about a new product, such as the barcode that was
+  /// just scanned.
+  final Produto? modelo;
 
   /// Existing sectors, offered as suggestions.
   final List<String> setores;
@@ -52,11 +55,10 @@ class _PaginaFormularioProdutoState extends State<PaginaFormularioProduto> {
   ];
 
   final _formKey = GlobalKey<FormState>();
-  late final _nome = TextEditingController(text: _original?.nome);
-  late final _setor = TextEditingController(text: _original?.setor);
-  late final _codigo =
-      TextEditingController(text: _original?.codigo ?? widget.codigo);
-  late final _lote = TextEditingController(text: '${_original?.lote ?? ''}');
+  late final _nome = TextEditingController(text: _base?.nome);
+  late final _setor = TextEditingController(text: _base?.setor);
+  late final _codigo = TextEditingController(text: _base?.codigo);
+  late final _lote = TextEditingController(text: '${_base?.lote ?? ''}');
   late final _minimo = TextEditingController(
     text: (_original?.minimo ?? 0) == 0 ? '' : '${_original!.minimo}',
   );
@@ -65,15 +67,20 @@ class _PaginaFormularioProdutoState extends State<PaginaFormularioProduto> {
         ? ''
         : _original!.custo.toStringAsFixed(2).replaceAll('.', ','),
   );
-  final _quantidade = TextEditingController();
+  late final _quantidade = TextEditingController(
+    text: (widget.modelo?.quantidade ?? 0) == 0
+        ? ''
+        : '${widget.modelo!.quantidade}',
+  );
 
-  late Unidade _unidade = _original?.unidade ?? Unidade.un;
-  late String _imagem = _original?.imagem ?? '';
-  late DateTime? _fabricacao = _original?.fabricacao;
-  late DateTime? _validade = _original?.validade;
+  late Unidade _unidade = _base?.unidade ?? Unidade.un;
+  late String _imagem = _base?.imagem ?? '';
+  late DateTime? _fabricacao = _base?.fabricacao;
+  late DateTime? _validade = _base?.validade;
   bool _salvando = false;
 
   Produto? get _original => widget.produto;
+  Produto? get _base => widget.produto ?? widget.modelo;
   bool get _editando => _original != null;
 
   @override
@@ -94,7 +101,9 @@ class _PaginaFormularioProdutoState extends State<PaginaFormularioProduto> {
 
   Future<void> _escanear() async {
     final codigo = await Services.read(context).escanear(context);
-    if (codigo != null && mounted) _codigo.text = codigo;
+    if (codigo != null && mounted) {
+      _codigo.text = CodigoLido.ler(codigo).codigo;
+    }
   }
 
   Future<void> _salvar() async {
@@ -144,7 +153,10 @@ class _PaginaFormularioProdutoState extends State<PaginaFormularioProduto> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => _FolhaDeImagens(atual: _imagem),
+      builder: (_) => _FolhaDeImagens(
+        atual: _imagem,
+        foto: FotoDoProduto.ler(_base?.imagem ?? '')?.referencia,
+      ),
     );
     if (escolhida != null && mounted) setState(() => _imagem = escolhida);
   }
@@ -293,14 +305,14 @@ class _PaginaFormularioProdutoState extends State<PaginaFormularioProduto> {
                     decoration: const InputDecoration(labelText: 'Lote'),
                   ),
                   const SizedBox(height: 14),
-                  _CampoDeData(
+                  CampoDeData(
                     key: const Key('campo-fabricacao'),
                     rotulo: 'Fabricação',
                     data: _fabricacao,
                     aoMudar: (d) => setState(() => _fabricacao = d),
                   ),
                   const SizedBox(height: 14),
-                  _CampoDeData(
+                  CampoDeData(
                     key: const Key('campo-validade'),
                     rotulo: 'Validade',
                     data: _validade,
@@ -367,9 +379,12 @@ class _Imagem extends StatelessWidget {
 }
 
 class _FolhaDeImagens extends StatelessWidget {
-  const _FolhaDeImagens({required this.atual});
+  const _FolhaDeImagens({required this.atual, this.foto});
 
   final String atual;
+
+  /// Real photo of the product, when there is one.
+  final String? foto;
 
   @override
   Widget build(BuildContext context) {
@@ -401,8 +416,11 @@ class _FolhaDeImagens extends StatelessWidget {
             mainAxisSpacing: 8,
             crossAxisSpacing: 8,
             children: [
-              for (final MapEntry(key: chave, value: rotulo)
-                  in Catalogo.imagens.entries)
+              for (final (chave, rotulo) in [
+                if (foto case final foto?) (foto, 'Foto do produto'),
+                for (final MapEntry(:key, :value) in Catalogo.imagens.entries)
+                  (key, value.$1),
+              ])
                 Semantics(
                   button: true,
                   label: rotulo,
@@ -423,67 +441,6 @@ class _FolhaDeImagens extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Opens a calendar when tapped. The date can be cleared.
-class _CampoDeData extends StatelessWidget {
-  const _CampoDeData({
-    super.key,
-    required this.rotulo,
-    required this.data,
-    required this.aoMudar,
-    this.validar,
-  });
-
-  final String rotulo;
-  final DateTime? data;
-  final ValueChanged<DateTime?> aoMudar;
-  final String? Function()? validar;
-
-  Future<void> _escolher(BuildContext context) async {
-    final hoje = DateTime.now();
-    final escolhida = await showDatePicker(
-      context: context,
-      initialDate: data ?? hoje,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(hoje.year + 20),
-    );
-    if (escolhida != null) aoMudar(escolhida);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FormField<DateTime>(
-      validator: (_) => validar?.call(),
-      builder: (campo) => Semantics(
-        button: true,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: () => _escolher(context),
-          child: InputDecorator(
-            isEmpty: data == null,
-            decoration: InputDecoration(
-              labelText: rotulo,
-              errorText: campo.errorText,
-              suffixIcon: data == null
-                  ? const Icon(Icons.calendar_today_outlined)
-                  : IconButton(
-                      tooltip: 'Limpar data',
-                      icon: const Icon(Icons.close),
-                      onPressed: () => aoMudar(null),
-                    ),
-            ),
-            child: data == null
-                ? null
-                : Text(
-                    formatarData(data!),
-                    style: Theme.of(context).textTheme.bodyLarge,
-                  ),
-          ),
-        ),
-      ),
     );
   }
 }

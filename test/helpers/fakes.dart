@@ -1,6 +1,12 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:inventory_management/demo/repositorios_em_memoria.dart';
 import 'package:inventory_management/models/app_user.dart';
 import 'package:inventory_management/models/espaco.dart';
+import 'package:inventory_management/repositories/catalogo_repository.dart';
 import 'package:inventory_management/repositories/auth_repository.dart';
 
 export 'package:inventory_management/demo/repositorios_em_memoria.dart';
@@ -104,3 +110,48 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<void> signOut() async => _conta.atual = null;
 }
+
+/// Files of a tiny catalogue, in the format of `assets/catalogo`.
+class _ArquivosDeTeste extends CachingAssetBundle {
+  static const _arquivos = {
+    'assets/catalogo/comuns.tsv': 'Banana\tbanana\n'
+        'Arroz\tarroz\tkg\n'
+        'Ovos\tovos\n'
+        'Presunto\tfrios\tg\n'
+        'Detergente\tdetergente\n',
+    'assets/catalogo/produtos.tsv':
+        '7891000100103\tLeite Condensado\tMoça\t395 g\tpt.59\n'
+            '7891962036984\tWafer Chocolate\tBauducco\t140 g\n'
+            '7894900010015\tCoca-Cola Original\tCoca-Cola\t350 ml\n'
+            '7896051130116\tLeite Integral\tItambé\t1 L\n',
+  };
+
+  @override
+  Future<String> loadString(String key, {bool cache = true}) async =>
+      _arquivos[key]!;
+
+  @override
+  Future<ByteData> load(String key) => throw UnimplementedError();
+}
+
+/// The files that ship with the app.
+class ArquivosDoApp extends CachingAssetBundle {
+  @override
+  Future<String> loadString(String key, {bool cache = true}) =>
+      File(key).readAsString();
+
+  @override
+  Future<ByteData> load(String key) => throw UnimplementedError();
+}
+
+/// A catalogue that answers at once. [responder] stands for Open Food Facts,
+/// which knows nothing unless it is given.
+CatalogoRepository catalogoDeTeste([
+  Future<http.Response> Function(http.Request pedido)? responder,
+]) =>
+    CatalogoRepository(
+      arquivos: _ArquivosDeTeste(),
+      cliente: MockClient(
+        responder ?? (_) async => http.Response('{"status":"failure"}', 404),
+      ),
+    );
