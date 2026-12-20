@@ -6,6 +6,8 @@ One app for the pantry of a family and the stock of a small business, built with
 
 **[Try it in the browser](https://viniciuss-mendes.github.io/Inventory_management/)**: the real app with fictional data, no account needed. Switch between the owner, someone from the team and someone who has just been invited.
 
+**[Download for Android](https://github.com/viniciuss-mendes/Inventory_management/releases/latest)** (42 MB, Android 7 or newer). See the [known issues](#known-issues) first.
+
 ![Analyses on a wide screen: money spent, used and wasted, expiry calendar and value by place](docs/screenshots/analyses-wide.webp)
 
 | Home | Adding items | A spoken list |
@@ -15,8 +17,6 @@ One app for the pantry of a family and the stock of a small business, built with
 | Items | Shopping | People |
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/items.webp" width="200" alt="Items with pictures, quantities and expiry status"> | <img src="docs/screenshots/shopping.webp" width="200" alt="Shared shopping list and suggestions"> | <img src="docs/screenshots/people-dark.webp" width="200" alt="People who share a space, in the dark theme"> |
-
-> **Status:** the Android version builds and is covered by tests, and version 3 opens on a real phone, but its camera, microphone and shared spaces have only been tried on an emulator and in tests. Only the demo runs on the web. See [known issues](#known-issues).
 
 ## Features
 
