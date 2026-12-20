@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/movimentacao.dart';
-import '../services/services.dart';
+import '../services/sessao.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatos.dart';
 import '../widgets/estados.dart';
@@ -9,7 +9,12 @@ import '../widgets/itens.dart';
 
 /// The stock history, grouped by day.
 class AbaMovimentacoes extends StatefulWidget {
-  const AbaMovimentacoes({super.key});
+  const AbaMovimentacoes({super.key, required this.sessao, this.aoVoltar});
+
+  final Sessao sessao;
+
+  /// Set when there is no navigation item to leave this screen with.
+  final VoidCallback? aoVoltar;
 
   @override
   State<AbaMovimentacoes> createState() => _AbaMovimentacoesState();
@@ -24,14 +29,18 @@ class _AbaMovimentacoesState extends State<AbaMovimentacoes> {
   @override
   void initState() {
     super.initState();
-    _movimentacoes =
-        Services.read(context).products.watchMovements(limit: _limite);
+    _movimentacoes = widget.sessao.estoque.watchMovements(limit: _limite);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Histórico')),
+      appBar: AppBar(
+        leading: widget.aoVoltar == null
+            ? null
+            : BackButton(onPressed: widget.aoVoltar),
+        title: const Text('Histórico'),
+      ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -69,9 +78,9 @@ class _AbaMovimentacoesState extends State<AbaMovimentacoes> {
         todas.where((m) => _tipo == null || m.tipo == _tipo).toList();
     if (visiveis.isEmpty) {
       return const EstadoVazio(
-        icone: Icons.swap_vert,
+        imagem: 'engradado',
         titulo: 'Nenhuma movimentação',
-        mensagem: 'Abra um produto para registrar uma entrada ou saída.',
+        mensagem: 'Abra um item para registrar o que entrou ou saiu.',
       );
     }
 
@@ -79,17 +88,19 @@ class _AbaMovimentacoesState extends State<AbaMovimentacoes> {
     String dia(int i) => formatarDia(visiveis[i].data, agora);
 
     return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: EdgeInsets.only(
+        bottom: 24 + MediaQuery.paddingOf(context).bottom,
+      ),
       itemCount: visiveis.length + 1,
       itemBuilder: (context, i) {
         if (i == visiveis.length) {
           if (todas.length < _limite) return const SizedBox.shrink();
-          return const Padding(
-            padding: EdgeInsets.all(16),
+          return Padding(
+            padding: const EdgeInsets.all(16),
             child: Text(
               'Mostrando as $_limite movimentações mais recentes.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textoSuave),
+              style: context.textoSuave,
             ),
           );
         }
@@ -102,8 +113,7 @@ class _AbaMovimentacoesState extends State<AbaMovimentacoes> {
               padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
               child: Text(
                 dia(i),
-                style: const TextStyle(
-                  color: AppColors.textoSuave,
+                style: context.textoSuave.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
               ),

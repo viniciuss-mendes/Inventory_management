@@ -2,8 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/app_user.dart';
+import '../models/politica_de_senha.dart';
 import '../models/produto.dart';
-import '../models/user_role.dart';
 import '../repositories/auth_repository.dart';
 import '../services/services.dart';
 import '../widgets/layout_autenticacao.dart';
@@ -23,6 +23,9 @@ class _PaginaRegistroState extends State<PaginaRegistro> {
   final _formKey = GlobalKey<FormState>();
   bool _enviando = false;
   String? _erro;
+
+  /// Words that the password must not contain.
+  List<String> get _pessoais => [_nome.text, _email.text];
 
   @override
   void dispose() {
@@ -52,9 +55,8 @@ class _PaginaRegistroState extends State<PaginaRegistro> {
         password: _senha.text,
       );
       try {
-        // New accounts wait for an administrator to grant them a role.
         await services.users.create(
-          AppUser(id: id, name: nome, email: email, role: UserRole.pending),
+          AppUser(id: id, name: nome, email: email),
         );
       } on Exception {
         // The account exists and is signed in. The screen below this one asks
@@ -73,7 +75,7 @@ class _PaginaRegistroState extends State<PaginaRegistro> {
   Widget build(BuildContext context) {
     return LayoutAutenticacao(
       titulo: 'Crie sua conta',
-      subtitulo: 'Um administrador libera seu acesso em seguida.',
+      subtitulo: 'É de graça. Confirme seu e-mail e comece a usar.',
       erro: _erro,
       children: [
         Form(
@@ -113,17 +115,26 @@ class _PaginaRegistroState extends State<PaginaRegistro> {
               CampoDeSenha(
                 key: const Key('campo-senha'),
                 controller: _senha,
-                label: 'Senha (mínimo 6 caracteres)',
+                label: 'Crie uma senha',
                 nova: true,
-                validator: (v) => (v == null || v.length < 6)
-                    ? AuthFailure.weakPassword.mensagem
-                    : null,
+                validator: (v) =>
+                    PoliticaDeSenha.aceita(v ?? '', pessoais: _pessoais)
+                        ? null
+                        : 'A senha ainda não cumpre a lista abaixo',
+              ),
+              const SizedBox(height: 12),
+              ListenableBuilder(
+                listenable: Listenable.merge([_senha, _nome, _email]),
+                builder: (context, _) => ForcaDaSenha(
+                  senha: _senha.text,
+                  pessoais: _pessoais,
+                ),
               ),
               const SizedBox(height: 14),
               CampoDeSenha(
                 key: const Key('campo-confirma-senha'),
                 controller: _confirmacao,
-                label: 'Confirmar senha',
+                label: 'Repita a senha',
                 nova: true,
                 aoEnviar: _cadastrar,
                 validator: (v) =>

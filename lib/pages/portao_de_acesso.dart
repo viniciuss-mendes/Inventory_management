@@ -2,17 +2,21 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/app_user.dart';
+import '../models/espaco.dart';
 import '../models/produto.dart';
-import '../models/user_role.dart';
 import '../repositories/auth_repository.dart';
 import '../services/services.dart';
+import '../services/sessao.dart';
+import '../widgets/convites.dart';
 import '../widgets/estados.dart';
+import '../widgets/foto.dart';
 import '../widgets/layout_autenticacao.dart';
 import 'pagina_login.dart';
+import 'pagina_novo_espaco.dart';
 import 'pagina_principal.dart';
 
 /// Shows the screen that matches the session: login, profile completion, email
-/// confirmation, waiting for approval, or the app itself.
+/// confirmation, the first space, or the app itself.
 class PortaoDeAcesso extends StatefulWidget {
   const PortaoDeAcesso({super.key});
 
@@ -63,21 +67,10 @@ class _PerfilState extends State<_Perfil> {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<AppUser?>(
+    return ConteudoDeStream<AppUser?>(
       stream: _usuario,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return const EstadoVazio(
-            icone: Icons.cloud_off,
-            titulo: 'Não foi possível carregar seu perfil',
-            mensagem: 'Verifique sua conexão ou entre de novo.',
-            acao: _BotaoSair(),
-          );
-        }
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final usuario = snapshot.data;
+      acaoNoErro: const _BotaoSair(),
+      builder: (context, usuario) {
         if (usuario == null) return _CompletarCadastro(conta: widget.conta);
         if (!_verificado) {
           return _ConfirmarEmail(
@@ -85,17 +78,68 @@ class _PerfilState extends State<_Perfil> {
             aoConfirmar: () => setState(() => _verificado = true),
           );
         }
-        if (!usuario.role.canManageStock) {
-          return EstadoVazio(
-            icone: Icons.hourglass_top,
-            titulo: 'Aguardando aprovação',
-            mensagem: 'Sua conta (${usuario.email}) foi criada. Assim que um '
-                'administrador liberar seu acesso, o app abre sozinho aqui.',
-            acao: const _BotaoSair(),
+        return _Espacos(usuario: usuario);
+      },
+    );
+  }
+}
+
+/// Opens the space used last, or asks for the first one.
+class _Espacos extends StatefulWidget {
+  const _Espacos({required this.usuario});
+
+  final AppUser usuario;
+
+  @override
+  State<_Espacos> createState() => _EspacosState();
+}
+
+class _EspacosState extends State<_Espacos> {
+  late final Stream<List<Espaco>> _espacos;
+  Sessao? _sessao;
+
+  @override
+  void initState() {
+    super.initState();
+    _espacos = Services.read(context).espacos.watchDe(widget.usuario.id);
+  }
+
+  Sessao _abrir(Espaco espaco) {
+    final atual = _sessao;
+    return _sessao = atual != null && atual.espaco.id == espaco.id
+        ? atual.com(espaco)
+        : Sessao.abrir(context, widget.usuario, espaco);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final preferencias = Services.of(context).preferencias;
+    return ConteudoDeStream<List<Espaco>>(
+      stream: _espacos,
+      acaoNoErro: const _BotaoSair(),
+      builder: (context, espacos) {
+        if (espacos.isEmpty) {
+          return PaginaNovoEspaco(
+            usuario: widget.usuario,
+            topo: [ConvitesRecebidos(widget.usuario)],
           );
         }
-        // A new role starts the screen over, with what it can see.
-        return PaginaPrincipal(key: ValueKey(usuario.role), usuario: usuario);
+        return ListenableBuilder(
+          listenable: preferencias,
+          builder: (context, _) {
+            final espaco = espacos.firstWhere(
+              (e) => e.id == preferencias.espaco,
+              orElse: () => espacos.first,
+            );
+            final sessao = _abrir(espaco);
+            // Another space, or another role in it, starts the screens over.
+            return PaginaPrincipal(
+              key: ValueKey((espaco.id, sessao.papel)),
+              sessao: sessao,
+              espacos: espacos,
+            );
+          },
+        );
       },
     );
   }
@@ -182,7 +226,12 @@ class _ConfirmarEmailState extends State<_ConfirmarEmail> {
     return LayoutAutenticacao(
       titulo: 'Confirme seu e-mail',
       subtitulo: 'Enviamos um link para ${widget.email}. Abra o link e volte '
-          'para cá. Se não chegou, olhe também o spam.',
+          'para cá: o app percebe sozinho. Se não chegou, olhe também o spam.',
+      cena: const [
+        ItemFlutuante('cesta', Alignment(0.1, 0.8), tamanho: 190),
+        ItemFlutuante('pao', Alignment(-0.6, -0.3), tamanho: 96),
+        ItemFlutuante('limao', Alignment(0.8, -0.6), tamanho: 80),
+      ],
       erro: _erro,
       children: [
         FilledButton(
@@ -236,7 +285,6 @@ class _CompletarCadastroState extends State<_CompletarCadastro> {
               id: widget.conta.id,
               name: _nome.text.trim(),
               email: widget.conta.email,
-              role: UserRole.pending,
             ),
           );
     } on Exception {
@@ -250,7 +298,7 @@ class _CompletarCadastroState extends State<_CompletarCadastro> {
   Widget build(BuildContext context) {
     return LayoutAutenticacao(
       titulo: 'Complete seu cadastro',
-      subtitulo: 'É assim que a equipe vai ver você.',
+      subtitulo: 'É assim que as outras pessoas vão ver você.',
       erro: _erro,
       children: [
         Form(

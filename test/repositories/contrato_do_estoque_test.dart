@@ -10,8 +10,10 @@ import '../helpers/fakes.dart';
 /// makes the in-memory one a fair stand-in, in the demo and in the tests.
 void main() {
   final implementacoes = <String, ProductRepository Function()>{
-    'Firestore': () =>
-        FirestoreProductRepository(firestore: FakeFirebaseFirestore()),
+    'Firestore': () => FirestoreProductRepository(
+          'e1',
+          firestore: FakeFirebaseFirestore(),
+        ),
     'memory': InMemoryProductRepository.new,
   };
 

@@ -15,7 +15,7 @@ Future<String?> escolherCodigoDemo(BuildContext context) {
           (
             Icons.qr_code_2,
             'Café torrado 500 g',
-            'Abre o produto',
+            'Abre o item',
             '200000001002',
           ),
           (

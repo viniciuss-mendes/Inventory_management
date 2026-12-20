@@ -8,10 +8,18 @@ import '../widgets/layout.dart';
 
 /// Everything that needs attention, most urgent first.
 class AbaAlertas extends StatelessWidget {
-  const AbaAlertas({super.key, required this.produtos, required this.aoAbrir});
+  const AbaAlertas({
+    super.key,
+    required this.produtos,
+    required this.aoAbrir,
+    this.aoVoltar,
+  });
 
   final List<Produto> produtos;
   final ValueChanged<Produto> aoAbrir;
+
+  /// Set when there is no navigation item to leave this screen with.
+  final VoidCallback? aoVoltar;
 
   @override
   Widget build(BuildContext context) {
@@ -23,13 +31,16 @@ class AbaAlertas extends StatelessWidget {
     }..removeWhere((_, itens) => itens.isEmpty);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Alertas')),
+      appBar: AppBar(
+        leading: aoVoltar == null ? null : BackButton(onPressed: aoVoltar),
+        title: const Text('Alertas'),
+      ),
       body: grupos.isEmpty
           ? const EstadoVazio(
-              icone: Icons.check_circle_outline,
+              imagem: 'maca',
               titulo: 'Tudo em dia',
-              mensagem: 'Produtos vencidos, perto de vencer ou abaixo do '
-                  'estoque mínimo aparecem aqui.',
+              mensagem: 'O que vencer, estiver perto de vencer ou chegar ao '
+                  'mínimo aparece aqui.',
             )
           : ListaCentralizada(
               topo: 0,

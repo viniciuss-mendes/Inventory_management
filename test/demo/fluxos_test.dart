@@ -3,6 +3,7 @@ import 'package:inventory_management/demo/demo_app.dart';
 import 'package:inventory_management/pages/pagina_login.dart';
 import 'package:inventory_management/pages/pagina_principal.dart';
 import 'package:inventory_management/pages/pagina_produto.dart';
+import 'package:inventory_management/widgets/foto.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/test_app.dart';
@@ -13,12 +14,10 @@ void main() {
 
   Future<void> abrir(
     WidgetTester tester, {
-    Size tela = const Size(600, 1600),
+    Size tela = const Size(600, 1800),
   }) async {
     exportados.clear();
-    tester.view.physicalSize = tela;
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+    prepararTela(tester, tela);
     await tester.pumpWidget(
       DemoApp(
         compartilhar: (nome, conteudo) async =>
@@ -35,115 +34,142 @@ void main() {
     await tester.tocar(find.text(texto).first);
   }
 
-  Future<void> voltar(WidgetTester tester) =>
-      tester.tocar(find.byType(BackButton));
-
-  Future<void> buscar(WidgetTester tester, String texto) async {
-    await tester.tocar(find.text('Produtos').last);
-    await tester.enterText(find.byKey(const Key('campo-busca')), texto);
-    await tester.pumpAndSettle();
+  Future<void> trocarEspaco(WidgetTester tester, String nome) async {
+    await tester.tocar(find.byTooltip('Trocar de espaço'));
+    await tester.tocar(find.text(nome).last);
   }
 
-  testWidgets('a stock exit reaches the product, the history and the export',
-      (tester) async {
-    await abrir(tester);
-    await buscar(tester, 'arroz');
-    await tester.tocar(find.text('Arroz branco 5 kg').last);
-    expect(find.text('86 un.'), findsOneWidget);
-    expect(find.text('Previsão de falta'), findsOneWidget);
-
-    await tester.tocar(find.text('Saída'));
-    await tester.enterText(find.byKey(const Key('campo-movimentacao')), '6');
-    await tester.pumpAndSettle();
-    await tester.tocar(find.text('Uso interno').last);
-    await tester.tocar(find.text('Confirmar'));
-    expect(find.text('80 un.'), findsOneWidget);
-
-    await voltar(tester);
-    await tester.tocar(find.text('Histórico'));
-    expect(find.textContaining('Uso interno · Marina Costa'), findsWidgets);
-    expect(find.text('saldo 80'), findsWidgets);
-
-    await tester.tocar(find.text('Conta'));
-    await tester.tocar(find.text('Exportar estoque'));
-    final (nome, conteudo) = exportados.single;
-    expect(nome, 'estoque.csv');
-    expect(conteudo, contains('"Arroz branco 5 kg";"200000001000";'));
-    expect(conteudo, contains(';80;20;19,90;1592,00;'));
-  });
-
-  testWidgets('someone signs up, is approved and gets in', (tester) async {
-    await abrir(tester);
+  Future<void> sair(WidgetTester tester) async {
     await tester.tocar(find.text('Conta'));
     await tester.tocar(find.text('Sair'));
     await tester.tocar(find.text('Sair').last);
     expect(find.byType(PaginaLogin), findsOneWidget);
+  }
 
-    await naBarra(tester, 'Sem aprovação');
-    expect(find.text('Aguardando aprovação'), findsOneWidget);
+  Future<void> voltar(WidgetTester tester) =>
+      tester.tocar(find.byType(BackButton));
 
-    await naBarra(tester, 'Administradora');
-    await tester.tocar(find.text('1 pessoa aguarda aprovação'));
-    await tester.tocar(find.text('Júlia Prado'));
-    await tester.tocar(find.text('Funcionário').last);
-    await tester.tocar(find.text('Salvar'));
+  Future<void> abrirArroz(WidgetTester tester, String aba) async {
+    await tester.tocar(find.text(aba).last);
+    await tester.preencher({'campo-busca': 'arroz'});
+    await tester.tocar(find.text('Arroz branco 5 kg').last);
+  }
 
-    await naBarra(tester, 'Sem aprovação');
-    expect(find.text('Olá, Júlia'), findsOneWidget);
+  testWidgets('a sale reaches the product, the history and the export',
+      (tester) async {
+    await abrir(tester);
+    await trocarEspaco(tester, 'Mercado da Vila');
+    await abrirArroz(tester, 'Produtos');
+    expect(find.text('Previsão de acabar'), findsOneWidget);
+
+    await tester.tocar(find.text('Saída'));
+    await tester.preencher({'campo-movimentacao': '6'});
+    await tester.tocar(find.text('Uso interno').last);
+    expect(find.text('De 86 para 80 un'), findsOneWidget);
+    await tester.tocar(find.text('Confirmar'));
+
+    await voltar(tester);
+    await tester.tocar(find.text('Início'));
+    await tester.tocar(find.text('Ver todas'));
+    expect(find.textContaining('Uso interno · Marina Costa'), findsWidgets);
+    expect(find.text('saldo 80'), findsWidgets);
+
+    await voltar(tester);
+    await tester.tocar(find.text('Conta'));
+    await tester.tocar(find.text('Exportar itens'));
+    final (nome, conteudo) = exportados.single;
+    expect(nome, 'estoque.csv');
+    expect(conteudo, contains(';80;20;19,90;1592,00;'));
   });
 
-  testWidgets('a visitor can create an account', (tester) async {
+  testWidgets('the two spaces keep their own items', (tester) async {
+    await abrir(tester);
+    expect(find.text('Na sua casa'), findsOneWidget);
+
+    await trocarEspaco(tester, 'Mercado da Vila');
+    expect(find.text('No seu estoque'), findsOneWidget);
+    await tester.tocar(find.text('Produtos'));
+    await tester.preencher({'campo-busca': 'banana'});
+    expect(find.text('Nenhum item encontrado'), findsOneWidget);
+  });
+
+  testWidgets('someone invited accepts and joins the team', (tester) async {
+    await abrir(tester);
+
+    await naBarra(tester, 'Júlia, convidada');
+    expect(find.text('Convite para Mercado da Vila'), findsOneWidget);
+    await tester.tocar(find.text('Aceitar convite'));
+    expect(find.text('Olá, Júlia'), findsOneWidget);
+
+    await naBarra(tester, 'Marina, dona');
+    await tester.tocar(find.text('Conta'));
+    await tester.tocar(find.text('Equipe'));
+    expect(find.text('Júlia Prado'), findsOneWidget);
+  });
+
+  testWidgets('inviting shows the message that would be sent', (tester) async {
     await abrir(tester);
     await tester.tocar(find.text('Conta'));
-    await tester.tocar(find.text('Sair'));
-    await tester.tocar(find.text('Sair').last);
-    await tester.tocar(find.text('Criar conta'));
-    for (final (campo, texto) in [
-      ('campo-nome', 'Téo'),
-      ('campo-email', 'teo@example.com'),
-      ('campo-senha', 'segredo1'),
-      ('campo-confirma-senha', 'segredo1'),
-    ]) {
-      await tester.enterText(find.byKey(Key(campo)), texto);
-    }
-    await tester.tocar(find.text('Criar conta').last);
-    await tester.tocar(find.text('Já confirmei'));
-    expect(find.text('Aguardando aprovação'), findsOneWidget);
+    await tester.tocar(find.text('Família'));
+    await tester.tocar(find.text('Convidar'));
+    await tester.preencher({'campo-email-do-convite': 'teo@example.com'});
+    await tester.tocar(find.text('Enviar convite'));
+
+    expect(find.textContaining('pronta para teo@example.com'), findsOneWidget);
+    await tester.tocar(find.text('Entendi'));
+    expect(find.text('Convites abertos'), findsOneWidget);
   });
 
-  testWidgets('employees cannot delete or manage the team', (tester) async {
+  testWidgets('a visitor signs up and starts right away', (tester) async {
     await abrir(tester);
-    await buscar(tester, 'arroz');
-    await tester.tocar(find.text('Arroz branco 5 kg').last);
+    await sair(tester);
+    await tester.tocar(find.text('Criar conta'));
+    await tester.preencher({
+      'campo-nome': 'Téo',
+      'campo-email': 'teo@example.com',
+      'campo-senha': 'Girafa#Azul42',
+      'campo-confirma-senha': 'Girafa#Azul42',
+    });
+    await tester.tocar(find.text('Criar conta').last);
+    await tester.tocar(find.text('Já confirmei'));
+    await tester.tocar(find.text('Começar'));
+
+    expect(find.text('Casa de Téo'), findsOneWidget);
+    expect(find.text('Sua prateleira está pronta'), findsOneWidget);
+  });
+
+  testWidgets('the team cannot delete items', (tester) async {
+    await abrir(tester);
+    await trocarEspaco(tester, 'Mercado da Vila');
+    await abrirArroz(tester, 'Produtos');
     expect(find.byTooltip('Excluir'), findsOneWidget);
 
-    // Switching closes what the administrator had open.
-    await naBarra(tester, 'Funcionário');
+    // Switching closes what the owner had open.
+    await naBarra(tester, 'Rafael, da equipe');
     expect(find.text('Olá, Rafael'), findsOneWidget);
     expect(find.byType(PaginaProduto), findsNothing);
 
-    await buscar(tester, 'arroz');
-    await tester.tocar(find.text('Arroz branco 5 kg').last);
+    await abrirArroz(tester, 'Produtos');
     expect(find.byTooltip('Excluir'), findsNothing);
   });
 
   testWidgets('starting over brings the original data back', (tester) async {
     await abrir(tester);
-    await buscar(tester, 'arroz');
-    await tester.tocar(find.text('Arroz branco 5 kg').last);
+    await abrirArroz(tester, 'Itens');
     await tester.tocar(find.byTooltip('Excluir'));
     await tester.tocar(find.text('Excluir'));
-    expect(find.text('Nenhum produto encontrado'), findsOneWidget);
+    expect(find.text('Nenhum item encontrado'), findsOneWidget);
 
     await naBarra(tester, 'Recomeçar');
     expect(find.text('Olá, Marina'), findsOneWidget);
-    await buscar(tester, 'arroz');
-    expect(find.text('Arroz branco 5 kg'), findsWidgets);
+    await abrirArroz(tester, 'Itens');
+    expect(find.byType(PaginaProduto), findsOneWidget);
   });
 
   testWidgets('the simulated scanner covers the three outcomes',
       (tester) async {
     await abrir(tester);
+    await trocarEspaco(tester, 'Mercado da Vila');
 
     await tester.tocar(find.text('Escanear'));
     await tester.tocar(find.text('Café torrado 500 g').last);
@@ -153,70 +179,84 @@ void main() {
     await tester.tocar(find.text('Escanear'));
     await tester.tocar(find.text('Leite integral 1 L').last);
     expect(find.byType(PaginaProduto), findsNothing);
-    expect(find.textContaining('Lote 307'), findsOneWidget);
-    expect(find.textContaining('Lote 308'), findsOneWidget);
+    expect(find.text('Leite integral 1 L'), findsNWidgets(2));
 
     await tester.tocar(find.text('Início'));
     await tester.tocar(find.text('Escanear'));
     await tester.tocar(find.text('Código desconhecido'));
-    expect(find.text('Novo produto'), findsOneWidget);
+    expect(find.text('Cadastrar item'), findsOneWidget);
     expect(find.text('200000009999'), findsOneWidget);
   });
 
-  testWidgets('the plan lists what to buy and exports it', (tester) async {
-    await abrir(tester, tela: const Size(600, 6000));
-    await tester.tocar(find.text('Planejamento'));
-
-    expect(find.text('Em falta'), findsWidgets);
-    expect(find.text('Curva ABC'), findsOneWidget);
-    expect(find.text('Deve vencer antes de sair'), findsOneWidget);
+  testWidgets('suggestions are exported for the chosen period', (tester) async {
+    await abrir(tester);
+    await trocarEspaco(tester, 'Mercado da Vila');
+    await tester.tocar(find.text('Compras').last);
 
     await tester.tocar(find.text('60 dias'));
-    await tester.tocar(find.text('Exportar lista'));
+    await tester.tocar(find.text('Exportar'));
     final (nome, conteudo) = exportados.single;
     expect(nome, 'lista-de-compras.csv');
     expect(conteudo, contains('Refrigerante cola 2 L'));
-    expect(conteudo, isNot(contains('Churrasqueira')));
-
-    await voltar(tester);
-    expect(find.text('Olá, Marina'), findsOneWidget);
   });
 
-  testWidgets('wide screens show the product next to the list', (tester) async {
+  testWidgets('every analysis has something to show', (tester) async {
+    await abrir(tester, tela: const Size(600, 6000));
+    await tester.tocar(find.text('Análises'));
+
+    for (final titulo in [
+      'Comprado e consumido',
+      'O que vence nas próximas semanas',
+      'Mais usados em 30 dias',
+      'Onde está o seu dinheiro',
+      'Dias de maior movimento',
+      'Quem mais registra',
+      'Deve vencer antes de usar',
+      'Parados há mais de um mês',
+      'Curva ABC',
+    ]) {
+      expect(find.text(titulo), findsOneWidget, reason: titulo);
+    }
+    await tester.tocar(find.text('90 dias'));
+    expect(find.text('Mais usados em 90 dias'), findsOneWidget);
+  });
+
+  testWidgets('wide screens show the item next to the list', (tester) async {
     await abrir(tester, tela: const Size(1400, 900));
-    expect(find.byType(NavigationRail), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
-    expect(find.text('Precisam de atenção'), findsOneWidget);
 
-    await tester.tocar(find.text('Planejamento'));
-    expect(find.text('Lista de compras'), findsOneWidget);
-    await tester.tocar(find.text('Conta'));
-    expect(find.text('Exportar estoque'), findsOneWidget);
-
-    await buscar(tester, 'arroz');
-    expect(find.text('Escolha um produto'), findsOneWidget);
-    await tester.tocar(find.text('Arroz branco 5 kg').last);
-    expect(find.text('86 un.'), findsOneWidget);
+    await tester.tocar(find.text('Itens').first);
+    expect(find.text('Escolha um item'), findsOneWidget);
+    await abrirArroz(tester, 'Itens');
+    expect(find.text('Em casa'), findsOneWidget);
     expect(find.byKey(const Key('campo-busca')), findsOneWidget);
 
     await tester.tocar(find.byTooltip('Excluir'));
     await tester.tocar(find.text('Excluir'));
     expect(find.byType(PaginaPrincipal), findsOneWidget);
-    expect(find.text('Escolha um produto'), findsOneWidget);
+    expect(find.text('Escolha um item'), findsOneWidget);
   });
 
   testWidgets('resizing the window keeps the open tab', (tester) async {
     await abrir(tester, tela: const Size(1400, 900));
-    await tester.tocar(find.text('Planejamento').first);
+    await tester.tocar(find.text('Análises').first);
 
     for (final tela in const [Size(500, 900), Size(900, 400), Size(320, 568)]) {
       tester.view.physicalSize = tela;
       await tester.pumpAndSettle();
-      expect(
-        find.textContaining('Com base em'),
-        findsOneWidget,
-        reason: '$tela',
-      );
+      expect(find.text('Comprado'), findsOneWidget, reason: '$tela');
     }
+  });
+
+  testWidgets('pictures only float when animations are on', (tester) async {
+    await abrir(tester);
+    expect(find.byType(CenaFlutuante), findsWidgets);
+    expect(tester.hasRunningAnimations, isFalse);
+
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.pumpWidget(const SizedBox());
   });
 }

@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../app.dart';
 import '../models/app_user.dart';
 import '../repositories/auth_repository.dart';
+import '../services/preferencias.dart';
 import '../services/services.dart';
 import '../theme/app_theme.dart';
 import 'auth_demo.dart';
@@ -36,7 +37,10 @@ class DemoApp extends StatefulWidget {
 class _DemoAppState extends State<DemoApp> {
   late DemoAuthRepository _auth;
   late InMemoryUserRepository _usuarios;
-  late InMemoryProductRepository _estoque;
+  late InMemoryEspacoRepository _espacos;
+  late Map<String, InMemoryProductRepository> _estoques;
+  late Map<String, InMemoryListaRepository> _listas;
+  late Preferencias _preferencias;
   late GlobalKey<NavigatorState> _navegador;
 
   @override
@@ -46,10 +50,26 @@ class _DemoAppState extends State<DemoApp> {
   }
 
   void _preparar() {
-    final dados = gerarDadosDemo(DateTime.now());
+    final agora = DateTime.now();
+    final mercado = gerarMercadoDemo(agora);
+    final casa = gerarCasaDemo(agora);
     _auth = DemoAuthRepository();
-    _usuarios = InMemoryUserRepository(equipeDemo);
-    _estoque = InMemoryProductRepository(dados.produtos, dados.historico);
+    _usuarios = InMemoryUserRepository(pessoasDemo);
+    _espacos = InMemoryEspacoRepository(
+      [mercadoDemo, casaDemo],
+      [conviteDemo(agora)],
+    );
+    _estoques = {
+      mercadoDemo.id:
+          InMemoryProductRepository(mercado.produtos, mercado.historico),
+      casaDemo.id: InMemoryProductRepository(
+        casa.produtos,
+        casa.historico,
+        casaDemo.tipo.diasDeAviso,
+      ),
+    };
+    _listas = {casaDemo.id: InMemoryListaRepository(listaDaCasaDemo)};
+    _preferencias = Preferencias()..espaco = casaDemo.id;
     _navegador = GlobalKey();
   }
 
@@ -59,14 +79,46 @@ class _DemoAppState extends State<DemoApp> {
     _auth.entrarComo(usuario);
   }
 
+  /// Shows the invitation instead of opening an email app.
+  Future<void> _mostrarConvite({
+    required String para,
+    required String assunto,
+    required String texto,
+  }) {
+    return showDialog<void>(
+      context: _navegador.currentContext!,
+      builder: (context) => AlertDialog(
+        title: Text(assunto),
+        scrollable: true,
+        content: Text(
+          'No app, seu e-mail abre com esta mensagem pronta para $para:'
+          '\n\n$texto',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Entendi'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Services(
       // A new set of data starts every screen over.
-      key: ObjectKey(_estoque),
+      key: ObjectKey(_estoques),
       auth: _auth,
       users: _usuarios,
-      products: _estoque,
+      espacos: _espacos,
+      estoqueDe: (e) => _estoques.putIfAbsent(
+        e.id,
+        () => InMemoryProductRepository([], [], e.tipo.diasDeAviso),
+      ),
+      listaDe: (e) => _listas.putIfAbsent(e.id, InMemoryListaRepository.new),
+      preferencias: _preferencias,
+      enviar: _mostrarConvite,
       compartilhar: widget.compartilhar,
       escanear: escolherCodigoDemo,
       child: InventoryApp(
@@ -113,15 +165,15 @@ class _BarraDaDemoState extends State<_BarraDaDemo> {
   late final _conta = widget.conta;
 
   static const _perfis = {
-    marina: 'Administradora',
-    rafael: 'Funcionário',
-    julia: 'Sem aprovação',
+    marina: 'Marina, dona',
+    rafael: 'Rafael, da equipe',
+    julia: 'Júlia, convidada',
   };
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.superficieAlta,
+      color: Cores.vitrine,
       child: SafeArea(
         bottom: false,
         child: Padding(
@@ -136,20 +188,24 @@ class _BarraDaDemoState extends State<_BarraDaDemo> {
                 child: Row(
                   spacing: 8,
                   children: [
-                    const Icon(
-                      Icons.science_outlined,
-                      size: 18,
-                      color: AppColors.destaque,
-                    ),
                     Text(
                       MediaQuery.sizeOf(context).width < 600
                           ? 'Demo:'
                           : 'Demonstração. Ver como:',
+                      style: const TextStyle(color: Cores.sobreVitrine),
                     ),
                     for (final MapEntry(key: usuario, value: rotulo)
                         in _perfis.entries)
                       ChoiceChip(
                         label: Text(rotulo),
+                        labelStyle: TextStyle(
+                          color: snapshot.data?.id == usuario.id
+                              ? Cores.sobreEtiqueta
+                              : Cores.sobreVitrine,
+                        ),
+                        backgroundColor: Cores.vitrineClara,
+                        selectedColor: Cores.etiqueta,
+                        side: BorderSide.none,
                         selected: snapshot.data?.id == usuario.id,
                         onSelected: (_) => widget.aoEntrar(usuario),
                       ),
@@ -157,10 +213,13 @@ class _BarraDaDemoState extends State<_BarraDaDemo> {
                       onPressed: widget.aoRecomecar,
                       icon: const Icon(Icons.restart_alt, size: 18),
                       label: const Text('Recomeçar'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Cores.etiqueta,
+                      ),
                     ),
                     const Text(
                       'Dados fictícios: nada sai do seu navegador.',
-                      style: TextStyle(color: AppColors.textoSuave),
+                      style: TextStyle(color: Cores.sobreVitrineSuave),
                     ),
                   ],
                 ),

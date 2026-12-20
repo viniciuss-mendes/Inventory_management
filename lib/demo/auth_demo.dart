@@ -25,7 +25,7 @@ class DemoAuthRepository implements AuthRepository {
   @override
   Future<void> signIn({required String email, required String password}) async {
     final usuario =
-        equipeDemo.where((u) => u.email == email.toLowerCase()).firstOrNull;
+        pessoasDemo.where((u) => u.email == email.toLowerCase()).firstOrNull;
     if (usuario == null) {
       throw const AuthException(AuthFailure.invalidCredentials);
     }
@@ -47,7 +47,7 @@ class DemoAuthRepository implements AuthRepository {
     required String email,
     required String password,
   }) async {
-    if (equipeDemo.any((u) => u.email == email.toLowerCase())) {
+    if (pessoasDemo.any((u) => u.email == email.toLowerCase())) {
       throw const AuthException(AuthFailure.emailInUse);
     }
     final id = 'demo-conta-${_contasCriadas++}';

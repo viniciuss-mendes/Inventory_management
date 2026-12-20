@@ -62,7 +62,7 @@ class _PaginaLoginState extends State<PaginaLogin> {
   Widget build(BuildContext context) {
     return LayoutAutenticacao(
       titulo: 'Bem-vindo de volta',
-      subtitulo: 'Entre para controlar o estoque da sua empresa.',
+      subtitulo: 'Sua casa e seu negócio estão como você deixou.',
       erro: _erro,
       children: [
         Form(
@@ -106,19 +106,16 @@ class _PaginaLoginState extends State<PaginaLogin> {
           onPressed: _enviando ? null : _entrarComEmail,
           child: RotuloOuProgresso('Entrar', ocupado: _enviando),
         ),
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 18),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 18),
           child: Row(
             children: [
-              Expanded(child: Divider()),
+              const Expanded(child: Divider()),
               Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12),
-                child: Text(
-                  'ou',
-                  style: TextStyle(color: AppColors.textoSuave),
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text('ou', style: context.textoSuave),
               ),
-              Expanded(child: Divider()),
+              const Expanded(child: Divider()),
             ],
           ),
         ),
@@ -134,10 +131,7 @@ class _PaginaLoginState extends State<PaginaLogin> {
           alignment: WrapAlignment.center,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            const Text(
-              'Ainda não tem conta?',
-              style: TextStyle(color: AppColors.textoSuave),
-            ),
+            Text('Ainda não tem conta?', style: context.textoSuave),
             TextButton(
               onPressed: () => _abrir(const PaginaRegistro()),
               child: const Text('Criar conta'),

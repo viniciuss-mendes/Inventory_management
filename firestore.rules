@@ -1,143 +1,284 @@
 rules_version = '2';
 
-// Roles are stored in users/{uid}.role. The values match lib/models/user_role.dart.
+// Everything belongs to a space, and only its members see it. See the README.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function signedIn() {
-      return request.auth != null;
+    // Anyone can sign up with an address they do not own. Until its owner opens
+    // the confirmation link, an account gives no access.
+    function verified() {
+      return request.auth != null && request.auth.token.email_verified == true;
     }
 
-    function roleOf(uid) {
-      return get(/databases/$(database)/documents/users/$(uid)).data.role;
+    function uid() {
+      return request.auth.uid;
     }
 
-    // Anyone can sign up with an address they do not own. Until its owner opens the
-    // confirmation link, a role gives no access.
-    function emailVerified() {
-      return request.auth.token.email_verified == true;
+    function myEmail() {
+      return request.auth.token.email.lower();
     }
 
-    function isAdmin() {
-      return signedIn()
-        && emailVerified()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && roleOf(request.auth.uid) == 'Administrador';
+    function myName() {
+      return get(/databases/$(database)/documents/users/$(uid())).data.nome;
     }
 
-    function canManageStock() {
-      return signedIn()
-        && emailVerified()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && roleOf(request.auth.uid) in ['Funcionário', 'Administrador'];
+    function spacePath(id) {
+      return /databases/$(database)/documents/espacos/$(id);
+    }
+
+    function isManager(space) {
+      return uid() == space.dono || uid() in space.admins;
+    }
+
+    function validText(value, limit) {
+      return value is string && value.size() > 0 && value.size() <= limit;
     }
 
     match /users/{userId} {
-      // A user reads their own profile; administrators read everyone's.
-      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow read: if request.auth != null && uid() == userId;
 
-      // Sign-up: a user creates only their own profile, always as pending.
-      // Nobody can create a profile with a higher role.
-      allow create: if signedIn()
-        && request.auth.uid == userId
-        && request.resource.data.keys().hasOnly(['nome', 'email', 'role'])
-        && request.resource.data.role == 'Aguardando permissão'
-        && request.resource.data.nome is string
-        && request.resource.data.nome.size() > 0
-        && request.resource.data.nome.size() <= 200
+      allow create: if request.auth != null
+        && uid() == userId
+        && request.resource.data.keys().hasOnly(['nome', 'email'])
+        && validText(request.resource.data.nome, 200)
         && request.resource.data.email == request.auth.token.email;
 
-      // Only administrators change roles, never their own, and nothing else.
-      allow update: if isAdmin()
-        && request.auth.uid != userId
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
-        && request.resource.data.role in
-          ['Aguardando permissão', 'Funcionário', 'Administrador'];
-
-      allow delete: if false;
+      allow update, delete: if false;
     }
 
-    function movementPath(id) {
-      return /databases/$(database)/documents/movimentacoes/$(id);
-    }
-
-    function productPath(id) {
-      return /databases/$(database)/documents/estoque/$(id);
-    }
-
-    match /estoque/{productId} {
-      function validProduct(d) {
-        return d.keys().hasAll(['nome', 'setor', 'quantidade', 'ultimaMovimentacao'])
-          && d.keys().hasOnly(['nome', 'setor', 'codigo', 'minimo', 'custo', 'lote',
-            'fabricacao', 'validade', 'quantidade', 'ultimaMovimentacao'])
-          && d.nome is string && d.nome.size() > 0 && d.nome.size() <= 200
-          && d.setor is string && d.setor.size() <= 200
-          && d.quantidade is int && d.quantidade >= 0
-          && d.ultimaMovimentacao is string
-          && d.get('codigo', '') is string && d.get('codigo', '').size() <= 200
-          && d.get('minimo', 0) is int && d.get('minimo', 0) >= 0
-          && d.get('custo', 0) is number && d.get('custo', 0) >= 0
-          && d.get('lote', 0) is int
-          && d.get('fabricacao', request.time) is timestamp
-          && d.get('validade', request.time) is timestamp;
-      }
-
-      // The quantity must be explained by a history entry written in the same
-      // transaction. An old entry cannot be reused.
-      function hasMovement(d) {
-        return !exists(movementPath(d.ultimaMovimentacao))
-          && existsAfter(movementPath(d.ultimaMovimentacao))
-          && getAfter(movementPath(d.ultimaMovimentacao)).data.produtoId == productId
-          && getAfter(movementPath(d.ultimaMovimentacao)).data.saldo == d.quantidade;
+    match /espacos/{spaceId} {
+      function mine(entry) {
+        return entry.nome == myName() && entry.email == myEmail();
       }
 
       function changed() {
         return request.resource.data.diff(resource.data).affectedKeys();
       }
 
-      allow read: if canManageStock();
+      function changedMembers() {
+        return request.resource.data.membros.diff(resource.data.membros);
+      }
 
-      allow create: if canManageStock()
-        && validProduct(request.resource.data)
-        && hasMovement(request.resource.data);
+      allow read: if verified() && uid() in resource.data.membrosIds;
 
-      // Either edit the details or move the stock, never both at once.
-      allow update: if canManageStock()
-        && validProduct(request.resource.data)
-        && (!changed().hasAny(['quantidade', 'ultimaMovimentacao'])
-          || (changed().hasOnly(['quantidade', 'ultimaMovimentacao'])
-            && changed().hasAll(['ultimaMovimentacao'])
-            && hasMovement(request.resource.data)));
+      // Anyone can start a space, always alone and as its owner.
+      allow create: if verified()
+        && request.resource.data.keys().hasOnly(['nome', 'tipo', 'dono',
+          'admins', 'membrosIds', 'membros', 'criadoEm'])
+        && validText(request.resource.data.nome, 60)
+        && request.resource.data.tipo in ['casa', 'negocio']
+        && request.resource.data.dono == uid()
+        && request.resource.data.admins == []
+        && request.resource.data.membrosIds == [uid()]
+        && request.resource.data.membros.keys().hasOnly([uid()])
+        && request.resource.data.membros[uid()].keys().hasOnly(['nome', 'email'])
+        && mine(request.resource.data.membros[uid()])
+        && request.resource.data.criadoEm == request.time;
 
-      allow delete: if isAdmin();
+      function renames() {
+        return isManager(resource.data)
+          && changed().hasOnly(['nome'])
+          && validText(request.resource.data.nome, 60);
+      }
+
+      // The owner is never in the list of administrators.
+      function changesRoles() {
+        return isManager(resource.data)
+          && changed().hasOnly(['admins'])
+          && request.resource.data.admins is list
+          && !(resource.data.dono in request.resource.data.admins)
+          && resource.data.membrosIds.hasAll(request.resource.data.admins);
+      }
+
+      // Managers remove anyone but the owner. Anyone else only removes themself.
+      function removes() {
+        let gone = changedMembers().removedKeys();
+        return changed().hasOnly(['membros', 'membrosIds', 'admins'])
+          && gone.size() == 1
+          && changedMembers().affectedKeys() == gone
+          && !gone.hasAny([resource.data.dono])
+          && (isManager(resource.data) || gone.hasOnly([uid()]))
+          && request.resource.data.membrosIds.size() == resource.data.membrosIds.size() - 1
+          && request.resource.data.membrosIds.toSet()
+            == resource.data.membrosIds.toSet().difference(gone)
+          && request.resource.data.admins.size() <= resource.data.admins.size()
+          && request.resource.data.admins.toSet()
+            == resource.data.admins.toSet().difference(gone);
+      }
+
+      // Joining takes an open invitation to this space, sent to the confirmed
+      // email of this account. The same write uses it up.
+      function joins() {
+        let entry = request.resource.data.membros[uid()];
+        let path = /databases/$(database)/documents/convites/$(entry.convite);
+        let invite = get(path).data;
+        return changed().hasOnly(['membros', 'membrosIds', 'admins'])
+          && !(uid() in resource.data.membrosIds)
+          && resource.data.membrosIds.size() < 30
+          && request.resource.data.membrosIds
+            == resource.data.membrosIds.concat([uid()])
+          && changedMembers().affectedKeys().hasOnly([uid()])
+          && entry.keys().hasOnly(['nome', 'email', 'convite'])
+          && mine(entry)
+          && invite.email == myEmail()
+          && invite.espacoId == spaceId
+          && invite.expiraEm > request.time
+          && !existsAfter(path)
+          && request.resource.data.admins == (invite.papel == 'admin'
+            ? resource.data.admins.concat([uid()])
+            : resource.data.admins);
+      }
+
+      allow update: if verified()
+        && (renames() || changesRoles() || removes() || joins());
+
+      allow delete: if false;
+
+      function space() {
+        return get(spacePath(spaceId)).data;
+      }
+
+      function isMember() {
+        return verified() && uid() in space().membrosIds;
+      }
+
+      function movementPath(id) {
+        return /databases/$(database)/documents/espacos/$(spaceId)/movimentacoes/$(id);
+      }
+
+      function productPath(id) {
+        return /databases/$(database)/documents/espacos/$(spaceId)/produtos/$(id);
+      }
+
+      match /produtos/{productId} {
+        function validProduct(d) {
+          return d.keys().hasAll(['nome', 'setor', 'quantidade', 'ultimaMovimentacao'])
+            && d.keys().hasOnly(['nome', 'setor', 'codigo', 'minimo', 'custo', 'lote',
+              'fabricacao', 'validade', 'unidade', 'imagem', 'quantidade',
+              'ultimaMovimentacao'])
+            && validText(d.nome, 200)
+            && d.setor is string && d.setor.size() <= 200
+            && d.quantidade is int && d.quantidade >= 0
+            && d.ultimaMovimentacao is string
+            && d.get('codigo', '') is string && d.get('codigo', '').size() <= 200
+            && d.get('minimo', 0) is int && d.get('minimo', 0) >= 0
+            && d.get('custo', 0) is number && d.get('custo', 0) >= 0
+            && d.get('lote', 0) is int
+            && d.get('fabricacao', request.time) is timestamp
+            && d.get('validade', request.time) is timestamp
+            && d.get('unidade', 'un') in ['un', 'pct', 'cx', 'kg', 'g', 'L', 'ml']
+            && d.get('imagem', '') is string && d.get('imagem', '').size() <= 40;
+        }
+
+        // The quantity must be explained by a history entry written in the same
+        // transaction. An old entry cannot be reused.
+        function hasMovement(d) {
+          return !exists(movementPath(d.ultimaMovimentacao))
+            && existsAfter(movementPath(d.ultimaMovimentacao))
+            && getAfter(movementPath(d.ultimaMovimentacao)).data.produtoId == productId
+            && getAfter(movementPath(d.ultimaMovimentacao)).data.saldo == d.quantidade;
+        }
+
+        function changedFields() {
+          return request.resource.data.diff(resource.data).affectedKeys();
+        }
+
+        allow read: if isMember();
+
+        allow create: if isMember()
+          && validProduct(request.resource.data)
+          && hasMovement(request.resource.data);
+
+        // Either edit the details or move the stock, never both at once.
+        allow update: if isMember()
+          && validProduct(request.resource.data)
+          && (!changedFields().hasAny(['quantidade', 'ultimaMovimentacao'])
+            || (changedFields().hasOnly(['quantidade', 'ultimaMovimentacao'])
+              && changedFields().hasAll(['ultimaMovimentacao'])
+              && hasMovement(request.resource.data)));
+
+        allow delete: if isMember() && isManager(space());
+      }
+
+      // Stock history. Entries are permanent: nobody edits or deletes them.
+      match /movimentacoes/{movementId} {
+        function previousQuantity(productId) {
+          return exists(productPath(productId)) ? get(productPath(productId)).data.quantidade : 0;
+        }
+
+        function validMovement(d) {
+          let product = getAfter(productPath(d.produtoId)).data;
+          return d.keys().hasOnly(['produtoId', 'produtoNome', 'tipo', 'quantidade', 'saldo',
+              'motivo', 'custo', 'usuarioId', 'usuarioNome', 'data'])
+            && d.usuarioId == uid()
+            && d.usuarioNome == myName()
+            && d.data == request.time
+            && validText(d.motivo, 200)
+            && d.quantidade is int
+            && d.saldo is int && d.saldo >= 0
+            && ((d.tipo == 'entrada' && d.quantidade > 0)
+              || (d.tipo == 'saida' && d.quantidade < 0)
+              || d.tipo == 'ajuste')
+            && product.nome == d.produtoNome
+            && product.get('custo', 0) == d.custo
+            && product.ultimaMovimentacao == movementId
+            && d.saldo == previousQuantity(d.produtoId) + d.quantidade;
+        }
+
+        allow read: if isMember();
+        allow create: if isMember() && validMovement(request.resource.data);
+        allow update, delete: if false;
+      }
+
+      // Shopping list that everyone in the space shares.
+      match /lista/{itemId} {
+        allow read, delete: if isMember();
+
+        allow create: if isMember()
+          && request.resource.data.keys().hasOnly(['nome', 'quantidade', 'produtoId',
+            'comprado', 'autorNome', 'criadoEm'])
+          && validText(request.resource.data.nome, 200)
+          && request.resource.data.quantidade is int
+          && request.resource.data.quantidade > 0
+          && request.resource.data.get('produtoId', '') is string
+          && request.resource.data.get('produtoId', '').size() <= 200
+          && request.resource.data.comprado == false
+          && request.resource.data.autorNome == myName()
+          && request.resource.data.criadoEm == request.time;
+
+        allow update: if isMember()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comprado'])
+          && request.resource.data.comprado is bool;
+      }
     }
 
-    // Stock history. Entries are permanent: nobody edits or deletes them.
-    match /movimentacoes/{movementId} {
-      function previousQuantity(productId) {
-        return exists(productPath(productId)) ? get(productPath(productId)).data.quantidade : 0;
+    match /convites/{inviteId} {
+      function manages(spaceId) {
+        let space = get(spacePath(spaceId)).data;
+        return isManager(space);
       }
 
-      function validMovement(d) {
-        return d.keys().hasOnly(['produtoId', 'produtoNome', 'tipo', 'quantidade', 'saldo',
-            'motivo', 'usuarioId', 'usuarioNome', 'data'])
-          && d.usuarioId == request.auth.uid
-          && d.usuarioNome == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.nome
-          && d.data == request.time
-          && d.motivo is string && d.motivo.size() > 0 && d.motivo.size() <= 200
-          && d.quantidade is int
-          && d.saldo is int && d.saldo >= 0
-          && ((d.tipo == 'entrada' && d.quantidade > 0)
-            || (d.tipo == 'saida' && d.quantidade < 0)
-            || d.tipo == 'ajuste')
-          && getAfter(productPath(d.produtoId)).data.nome == d.produtoNome
-          && getAfter(productPath(d.produtoId)).data.ultimaMovimentacao == movementId
-          && d.saldo == previousQuantity(d.produtoId) + d.quantidade;
-      }
+      // Seen by the person invited and by those who manage the space.
+      allow read, delete: if verified()
+        && (resource.data.email == myEmail() || manages(resource.data.espacoId));
 
-      allow read: if canManageStock();
-      allow create: if canManageStock() && validMovement(request.resource.data);
-      allow update, delete: if false;
+      allow create: if verified()
+        && request.resource.data.keys().hasOnly(['espacoId', 'espacoNome', 'tipo',
+          'email', 'papel', 'autorNome', 'expiraEm'])
+        && manages(request.resource.data.espacoId)
+        && request.resource.data.espacoNome
+          == get(spacePath(request.resource.data.espacoId)).data.nome
+        && request.resource.data.tipo
+          == get(spacePath(request.resource.data.espacoId)).data.tipo
+        && request.resource.data.email.matches('[^@\\s]+@[^@\\s]+[.][^@\\s]+')
+        && request.resource.data.email.size() <= 254
+        && request.resource.data.email == request.resource.data.email.lower()
+        && request.resource.data.papel in ['admin', 'participante']
+        && request.resource.data.autorNome == myName()
+        && request.resource.data.expiraEm > request.time
+        && request.resource.data.expiraEm <= request.time + duration.value(7, 'd');
+
+      allow update: if false;
     }
 
     match /{document=**} {

@@ -1,61 +1,27 @@
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:inventory_management/models/app_user.dart';
-import 'package:inventory_management/models/user_role.dart';
 import 'package:inventory_management/repositories/user_repository.dart';
 
+import '../helpers/fakes.dart';
+
 void main() {
-  late FakeFirebaseFirestore firestore;
-  late FirestoreUserRepository repository;
+  late FirestoreUserRepository usuarios;
 
-  setUp(() {
-    firestore = FakeFirebaseFirestore();
-    repository = FirestoreUserRepository(firestore: firestore);
-  });
-
-  const ana = AppUser(
-    id: 'u1',
-    name: 'Ana',
-    email: 'ana@example.com',
-    role: UserRole.pending,
+  setUp(
+    () =>
+        usuarios = FirestoreUserRepository(firestore: FakeFirebaseFirestore()),
   );
 
-  test('getById returns null for an unknown user', () async {
-    expect(await repository.getById('missing'), isNull);
+  test('an account starts without a profile', () async {
+    expect(await usuarios.watchById('missing').first, isNull);
   });
 
-  test('create then getById round-trips a user', () async {
-    await repository.create(ana);
-
-    final loaded = await repository.getById('u1');
-
-    expect(loaded?.name, 'Ana');
-    expect(loaded?.email, 'ana@example.com');
-    expect(loaded?.role, UserRole.pending);
-  });
-
-  test('updateRole persists the new role', () async {
-    await repository.create(ana);
-
-    await repository.updateRole('u1', UserRole.employee);
+  test('a profile is read back as it was created', () async {
+    await usuarios.create(ana);
     await pumpEventQueue();
 
-    expect((await repository.getById('u1'))?.role, UserRole.employee);
+    final lido = await usuarios.watchById('u1').first;
+    expect(lido?.name, 'Ana Lima');
+    expect(lido?.email, 'ana@example.com');
   });
-
-  test('watchAll lists everyone', () async {
-    await repository.create(ana);
-    await repository
-        .create(ana.copyWith(role: UserRole.employee).toSaved('u2'));
-    await repository.create(ana.copyWith(role: UserRole.admin).toSaved('u3'));
-
-    final users = await repository.watchAll().first;
-
-    expect(users.map((u) => u.id), unorderedEquals(['u1', 'u2', 'u3']));
-  });
-}
-
-extension on AppUser {
-  AppUser toSaved(String newId) =>
-      AppUser(id: newId, name: name, email: email, role: role);
 }

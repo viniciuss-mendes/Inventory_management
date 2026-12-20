@@ -3,10 +3,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/app_user.dart';
 import '../models/movimentacao.dart';
 import '../models/produto.dart';
+import '../models/unidade.dart';
 import 'sem_conexao_exception.dart';
 
-/// Access to the stock. Screens depend on this interface, not on Firestore,
-/// which keeps them easy to test.
+/// Access to the stock of one space. Screens depend on this interface, not on
+/// Firestore, which keeps them easy to test.
 ///
 /// The quantity of a product only changes together with a [Movimentacao], so
 /// the history always explains the current stock. The Firestore rules enforce
@@ -46,16 +47,24 @@ abstract class ProductRepository {
 }
 
 class FirestoreProductRepository implements ProductRepository {
-  FirestoreProductRepository({FirebaseFirestore? firestore})
-      : _firestore = firestore ?? FirebaseFirestore.instance;
+  FirestoreProductRepository(
+    this.espacoId, {
+    this.diasDeAviso = Produto.avisoPadrao,
+    FirebaseFirestore? firestore,
+  }) : _firestore = firestore ?? FirebaseFirestore.instance;
 
+  final String espacoId;
+  final int diasDeAviso;
   final FirebaseFirestore _firestore;
 
+  DocumentReference<Map<String, dynamic>> get _espaco =>
+      _firestore.collection('espacos').doc(espacoId);
+
   CollectionReference<Map<String, dynamic>> get _produtos =>
-      _firestore.collection('estoque');
+      _espaco.collection('produtos');
 
   CollectionReference<Map<String, dynamic>> get _movimentacoes =>
-      _firestore.collection('movimentacoes');
+      _espaco.collection('movimentacoes');
 
   @override
   Stream<List<Produto>> watchAll() {
@@ -100,6 +109,7 @@ class FirestoreProductRepository implements ProductRepository {
             variacao: produto.quantidade,
             saldo: produto.quantidade,
             motivo: Movimentacao.motivoInicial,
+            custo: produto.custo,
             autor: autor,
           ),
         );
@@ -163,6 +173,7 @@ class FirestoreProductRepository implements ProductRepository {
             variacao: variacao,
             saldo: saldo,
             motivo: motivo,
+            custo: produto.custo,
             autor: autor,
           ),
         );
@@ -190,6 +201,7 @@ class FirestoreProductRepository implements ProductRepository {
               saldo: (data['saldo'] as num?)?.toInt() ?? 0,
               motivo: (data['motivo'] as String?) ?? '',
               usuarioNome: (data['usuarioNome'] as String?) ?? '',
+              custo: (data['custo'] as num?)?.toDouble() ?? 0,
               // Null until the server confirms a write made on this device.
               data: data['data'] == null
                   ? DateTime.now()
@@ -206,6 +218,8 @@ class FirestoreProductRepository implements ProductRepository {
         'codigo': produto.codigo,
         'minimo': produto.minimo,
         'custo': produto.custo,
+        'unidade': produto.unidade == Unidade.un ? null : produto.unidade.sigla,
+        'imagem': produto.imagem.isEmpty ? null : produto.imagem,
         'lote': produto.lote,
         'fabricacao': _toTimestamp(produto.fabricacao),
         'validade': _toTimestamp(produto.validade),
@@ -218,6 +232,7 @@ class FirestoreProductRepository implements ProductRepository {
     required int variacao,
     required int saldo,
     required String motivo,
+    required double custo,
     required AppUser autor,
   }) =>
       {
@@ -227,13 +242,18 @@ class FirestoreProductRepository implements ProductRepository {
         'quantidade': variacao,
         'saldo': saldo,
         'motivo': motivo,
+        'custo': custo,
         'usuarioId': autor.id,
         'usuarioNome': autor.name,
         'data': FieldValue.serverTimestamp(),
       };
 
-  static Produto _toProduto(String id, Map<String, dynamic> data) =>
-      Produto.fromMap(id, data, toDate: _timestampToDate);
+  Produto _toProduto(String id, Map<String, dynamic> data) => Produto.fromMap(
+        id,
+        data,
+        toDate: _timestampToDate,
+        diasDeAviso: diasDeAviso,
+      );
 
   static Timestamp? _toTimestamp(DateTime? date) =>
       date == null ? null : Timestamp.fromDate(date);

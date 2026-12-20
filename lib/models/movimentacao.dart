@@ -41,12 +41,17 @@ class Movimentacao {
     required this.motivo,
     required this.usuarioNome,
     required this.data,
+    this.custo = 0,
   });
 
   /// Reason of the entry that records the quantity of a new product.
   static const motivoInicial = 'Estoque inicial';
 
-  static const _motivosDePerda = {'Perda ou avaria', 'Vencimento'};
+  static const _motivosDePerda = {
+    'Perda ou avaria',
+    'Estragou',
+    'Vencimento',
+  };
 
   final String? id;
   final String produtoId;
@@ -61,6 +66,12 @@ class Movimentacao {
   final String motivo;
   final String usuarioNome;
   final DateTime data;
+
+  /// Unit cost at the time, so later price changes do not rewrite the past.
+  final double custo;
+
+  /// Value of the units moved, always positive.
+  double get valor => quantidade.abs() * custo;
 
   /// Units that left because someone needed them.
   bool get ehConsumo =>

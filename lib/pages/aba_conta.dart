@@ -1,33 +1,36 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../models/app_user.dart';
 import '../repositories/auth_repository.dart';
 import '../services/services.dart';
+import '../services/sessao.dart';
 import '../theme/app_theme.dart';
 import '../widgets/avatar.dart';
 import '../widgets/estados.dart';
+import '../widgets/foto.dart';
+import '../widgets/itens.dart';
 import '../widgets/layout.dart';
+import 'folha_espacos.dart';
+import 'pagina_pessoas.dart';
 
-/// Profile, team, export and sign out.
+/// Profile, the open space and the people in it, appearance and sign out.
 class AbaConta extends StatelessWidget {
   const AbaConta({
     super.key,
-    required this.usuario,
-    required this.aoVerEquipe,
+    required this.sessao,
+    required this.aoTrocarEspaco,
     required this.aoExportar,
   });
 
-  final AppUser usuario;
-
-  /// Null when the user cannot manage the team.
-  final VoidCallback? aoVerEquipe;
+  final Sessao sessao;
+  final VoidCallback aoTrocarEspaco;
   final VoidCallback aoExportar;
 
   Future<void> _trocarSenha(BuildContext context) async {
+    final email = sessao.usuario.email;
     try {
-      await Services.read(context).auth.sendPasswordReset(usuario.email);
+      await Services.read(context).auth.sendPasswordReset(email);
       if (context.mounted) {
-        mostrarAviso(context, 'Enviamos um link para ${usuario.email}');
+        mostrarAviso(context, 'Enviamos um link para $email');
       }
     } on AuthException catch (e) {
       if (context.mounted) mostrarAviso(context, e.failure.mensagem);
@@ -47,78 +50,150 @@ class AbaConta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final espaco = sessao.espaco;
+    final pessoas = espaco.membros.length;
     return Scaffold(
       appBar: AppBar(title: const Text('Conta')),
       body: ListaCentralizada(
-        topo: 4,
+        topo: 8,
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Avatar(usuario: usuario, raio: 28),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          usuario.name,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        Text(
-                          usuario.email,
-                          style: const TextStyle(color: AppColors.textoSuave),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          usuario.role.label,
-                          style: const TextStyle(color: AppColors.destaque),
-                        ),
-                      ],
+          Row(
+            children: [
+              Avatar(sessao.usuario.name, raio: 32),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      sessao.usuario.name,
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
-                  ),
-                ],
+                    Text(sessao.usuario.email, style: context.textoSuave),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
-          const SizedBox(height: 16),
+          const TituloDeSecao('Espaço aberto'),
           Card(
             child: Column(
               children: [
-                if (aoVerEquipe != null) ...[
-                  ListTile(
-                    leading: const Icon(Icons.groups_outlined),
-                    title: const Text('Equipe'),
-                    subtitle: const Text('Aprovar pessoas e definir funções'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: aoVerEquipe,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Row(
+                    children: [
+                      Foto(imagemDoEspaco(espaco.tipo), tamanho: 64),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              espaco.nome,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            Text(
+                              '${espaco.tipo.label} · ${sessao.papel.label}',
+                              style: context.textoSuave,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  const Divider(),
-                ],
+                ),
+                ListTile(
+                  leading: const Icon(Icons.group_outlined),
+                  title: Text(sessao.vocabulario.pessoas),
+                  subtitle: Text(
+                    pessoas == 1
+                        ? 'Convide quem divide a tarefa com você'
+                        : '$pessoas pessoas',
+                  ),
+                  trailing: PilhaDeAvatares(espaco.membros),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => PaginaPessoas(sessao: sessao),
+                    ),
+                  ),
+                ),
+                const Divider(indent: 56),
+                ListTile(
+                  leading: const Icon(Icons.swap_horiz),
+                  title: const Text('Trocar ou criar espaço'),
+                  onTap: aoTrocarEspaco,
+                ),
+                const Divider(indent: 56),
                 ListTile(
                   leading: const Icon(Icons.ios_share),
-                  title: const Text('Exportar estoque'),
+                  title: const Text('Exportar itens'),
                   subtitle: const Text('Planilha CSV, abre no Excel'),
                   onTap: aoExportar,
                 ),
-                const Divider(),
+              ],
+            ),
+          ),
+          const TituloDeSecao('Aparência'),
+          const _EscolhaDeTema(),
+          const TituloDeSecao('Segurança'),
+          Card(
+            child: Column(
+              children: [
                 ListTile(
                   leading: const Icon(Icons.lock_reset),
                   title: const Text('Trocar senha'),
                   subtitle: const Text('Receba um link por e-mail'),
                   onTap: () => _trocarSenha(context),
                 ),
+                const Divider(indent: 56),
+                ListTile(
+                  leading: const Icon(Icons.logout),
+                  title: const Text('Sair'),
+                  onTap: () => _sair(context),
+                ),
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: () => _sair(context),
-            icon: const Icon(Icons.logout),
-            label: const Text('Sair'),
-          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EscolhaDeTema extends StatelessWidget {
+  const _EscolhaDeTema();
+
+  static const _opcoes = {
+    ThemeMode.system: ('Do aparelho', Icons.brightness_auto_outlined),
+    ThemeMode.light: ('Claro', Icons.light_mode_outlined),
+    ThemeMode.dark: ('Escuro', Icons.dark_mode_outlined),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final preferencias = Services.of(context).preferencias;
+    return ListenableBuilder(
+      listenable: preferencias,
+      builder: (context, _) => Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final MapEntry(key: tema, value: (rotulo, icone))
+              in _opcoes.entries)
+            ChoiceChip(
+              avatar: Icon(
+                icone,
+                size: 18,
+                color: tema == preferencias.tema
+                    ? context.cores.sobreDestaque
+                    : context.cores.textoSuave,
+              ),
+              label: Text(rotulo),
+              selected: tema == preferencias.tema,
+              onSelected: (_) => preferencias.tema = tema,
+            ),
         ],
       ),
     );

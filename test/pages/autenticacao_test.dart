@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:inventory_management/models/app_user.dart';
-import 'package:inventory_management/models/user_role.dart';
+import 'package:inventory_management/models/espaco.dart';
+import 'package:inventory_management/models/politica_de_senha.dart';
 import 'package:inventory_management/pages/pagina_login.dart';
 import 'package:inventory_management/pages/pagina_principal.dart';
 import 'package:inventory_management/repositories/auth_repository.dart';
@@ -10,15 +10,6 @@ import '../helpers/fakes.dart';
 import '../helpers/test_app.dart';
 
 void main() {
-  Future<void> preencher(
-    WidgetTester tester,
-    Map<String, String> campos,
-  ) async {
-    for (final MapEntry(:key, :value) in campos.entries) {
-      await tester.enterText(find.byKey(Key(key)), value);
-    }
-  }
-
   group('login', () {
     testWidgets('validates the form', (tester) async {
       await pumpApp(tester);
@@ -27,7 +18,7 @@ void main() {
       expect(find.text('Digite o e-mail'), findsOneWidget);
       expect(find.text('Digite a senha'), findsOneWidget);
 
-      await preencher(tester, {'campo-email': 'ana'});
+      await tester.preencher({'campo-email': 'ana'});
       await tester.tocar(find.text('Entrar'));
       expect(find.text('E-mail mal formatado'), findsOneWidget);
     });
@@ -35,7 +26,7 @@ void main() {
     testWidgets('explains wrong credentials', (tester) async {
       await pumpApp(tester);
 
-      await preencher(tester, {
+      await tester.preencher({
         'campo-email': 'ana@example.com',
         'campo-senha': 'wrong',
       });
@@ -48,7 +39,7 @@ void main() {
     testWidgets('opens the app with valid credentials', (tester) async {
       await pumpApp(tester, users: InMemoryUserRepository([ana]));
 
-      await preencher(tester, {
+      await tester.preencher({
         'campo-email': 'ana@example.com',
         'campo-senha': FakeAuthRepository.senha,
       });
@@ -75,7 +66,7 @@ void main() {
   });
 
   group('Google', () {
-    testWidgets('asks a new user to confirm the name, then waits for approval',
+    testWidgets('asks a new user to confirm the name, then for a space',
         (tester) async {
       final users = InMemoryUserRepository();
       await pumpApp(tester, users: users);
@@ -84,10 +75,8 @@ void main() {
       expect(find.text('Gil Souza'), findsOneWidget);
       await tester.tocar(find.text('Continuar'));
 
-      expect(find.text('Aguardando aprovação'), findsOneWidget);
-      final criado = await users.getById('google-user');
-      expect(criado?.role, UserRole.pending);
-      expect(criado?.email, 'gil@example.com');
+      expect(find.text('O que você quer organizar?'), findsOneWidget);
+      expect(users.perfis['google-user']?.email, 'gil@example.com');
     });
 
     testWidgets('says nothing when the user cancels', (tester) async {
@@ -119,7 +108,7 @@ void main() {
     final auth = FakeAuthRepository();
     await pumpApp(tester, auth: auth);
 
-    await preencher(tester, {'campo-email': 'ana@example.com'});
+    await tester.preencher({'campo-email': 'ana@example.com'});
     await tester.tocar(find.text('Esqueci minha senha'));
     await tester.tocar(find.text('Enviar link'));
 
@@ -131,8 +120,8 @@ void main() {
     const validos = {
       'campo-nome': 'Nova Pessoa',
       'campo-email': 'New@Example.com',
-      'campo-senha': 'secret1',
-      'campo-confirma-senha': 'secret1',
+      'campo-senha': FakeAuthRepository.senha,
+      'campo-confirma-senha': FakeAuthRepository.senha,
     };
 
     Future<void> cadastrar(
@@ -140,7 +129,7 @@ void main() {
       Map<String, String> campos,
     ) async {
       await tester.tocar(find.text('Criar conta'));
-      await preencher(tester, campos);
+      await tester.preencher(campos);
       await tester.tocar(find.widgetWithText(FilledButton, 'Criar conta'));
     }
 
@@ -154,15 +143,39 @@ void main() {
       });
 
       expect(find.text('Digite o nome'), findsOneWidget);
-      expect(find.text(AuthFailure.weakPassword.mensagem), findsOneWidget);
+      expect(
+        find.text('A senha ainda não cumpre a lista abaixo'),
+        findsOneWidget,
+      );
       expect(find.text('As senhas devem ser iguais'), findsOneWidget);
     });
 
-    testWidgets('creates a pending user, confirms the email, then waits',
-        (tester) async {
+    testWidgets('shows which password rules are still missing', (tester) async {
+      final semantica = tester.ensureSemantics();
+      await pumpApp(tester);
+      await tester.tocar(find.text('Criar conta'));
+      for (final regra in RequisitoDeSenha.values) {
+        expect(find.text(regra.label), findsOneWidget);
+      }
+
+      // The name counts as soon as it is typed.
+      await tester.preencher({
+        'campo-nome': 'Girafa Azul',
+        'campo-senha': FakeAuthRepository.senha,
+      });
+      await tester.tocar(find.widgetWithText(FilledButton, 'Criar conta'));
+      expect(
+        find.text('A senha ainda não cumpre a lista abaixo'),
+        findsOneWidget,
+      );
+      semantica.dispose();
+    });
+
+    testWidgets('a confirmed email is all it takes to start', (tester) async {
       final auth = FakeAuthRepository();
       final users = InMemoryUserRepository();
-      await pumpApp(tester, auth: auth, users: users);
+      final espacos = InMemoryEspacoRepository();
+      await pumpApp(tester, auth: auth, users: users, espacos: espacos);
 
       await cadastrar(tester, validos);
       expect(find.text('Confirme seu e-mail'), findsOneWidget);
@@ -175,12 +188,19 @@ void main() {
 
       auth.linkAberto = true;
       await tester.tocar(find.text('Já confirmei'));
+      expect(users.perfis['new-user']?.name, 'Nova Pessoa');
+      expect(users.perfis['new-user']?.email, 'new@example.com');
 
-      expect(find.text('Aguardando aprovação'), findsOneWidget);
-      final criado = await users.getById('new-user');
-      expect(criado?.role, UserRole.pending);
-      expect(criado?.name, 'Nova Pessoa');
-      expect(criado?.email, 'new@example.com');
+      await tester.tocar(find.text('Meu negócio'));
+      await tester.tocar(find.text('Começar'));
+      expect(find.text('Dê um nome'), findsOneWidget);
+      await tester.preencher({'campo-nome-do-espaco': 'Padaria'});
+      await tester.tocar(find.text('Começar'));
+
+      expect(find.byType(PaginaPrincipal), findsOneWidget);
+      expect(find.text('Olá, Nova'), findsOneWidget);
+      expect(espacos.espacos.single.tipo, TipoDeEspaco.negocio);
+      expect(espacos.espacos.single.membros.single.papel, Papel.dono);
     });
 
     testWidgets('tells when the email is already in use', (tester) async {
@@ -193,7 +213,7 @@ void main() {
   });
 
   group('session', () {
-    testWidgets('a role gives no access before the email is confirmed',
+    testWidgets('there is no access before the email is confirmed',
         (tester) async {
       final auth = FakeAuthRepository(
         conta: const AuthUser(id: 'u1', email: 'ana@example.com'),
@@ -214,46 +234,21 @@ void main() {
       expect(find.byType(PaginaPrincipal), findsOneWidget);
     });
 
-    testWidgets('a promotion shows who waits for approval right away',
+    testWidgets('someone removed from the last space can start another',
         (tester) async {
-      final users = InMemoryUserRepository([
-        ana,
-        const AppUser(
-          id: 'u2',
-          name: 'Bia',
-          email: 'bia@example.com',
-          role: UserRole.pending,
-        ),
-      ]);
+      final espacos = InMemoryEspacoRepository([casa]);
       await pumpApp(
         tester,
-        auth: FakeAuthRepository(conta: FakeAuthRepository.contaAna),
-        users: users,
+        auth: FakeAuthRepository(conta: FakeAuthRepository.contaBia),
+        users: InMemoryUserRepository([bia]),
+        espacos: espacos,
       );
-      expect(find.text('1 pessoa aguarda aprovação'), findsNothing);
+      expect(find.text('Olá, Bia'), findsOneWidget);
 
-      await users.updateRole('u1', UserRole.admin);
+      await espacos.remover(casa, 'u2');
       await tester.pumpAndSettle();
 
-      expect(find.text('1 pessoa aguarda aprovação'), findsOneWidget);
-    });
-
-    testWidgets('is restored, and approval opens the app by itself',
-        (tester) async {
-      final users = InMemoryUserRepository([
-        ana.copyWith(role: UserRole.pending),
-      ]);
-      await pumpApp(
-        tester,
-        auth: FakeAuthRepository(conta: FakeAuthRepository.contaAna),
-        users: users,
-      );
-      expect(find.text('Aguardando aprovação'), findsOneWidget);
-
-      await users.updateRole('u1', UserRole.employee);
-      await tester.pumpAndSettle();
-
-      expect(find.byType(PaginaPrincipal), findsOneWidget);
+      expect(find.text('O que você quer organizar?'), findsOneWidget);
     });
 
     testWidgets('signing out asks first and returns to the login screen',
@@ -262,11 +257,11 @@ void main() {
       await pumpApp(tester, auth: auth, users: InMemoryUserRepository([ana]));
 
       await tester.tocar(find.text('Conta'));
-      await tester.tocar(find.widgetWithText(OutlinedButton, 'Sair'));
+      await tester.tocar(find.widgetWithText(ListTile, 'Sair'));
       await tester.tocar(find.text('Cancelar'));
       expect(auth.conta, isNotNull);
 
-      await tester.tocar(find.widgetWithText(OutlinedButton, 'Sair'));
+      await tester.tocar(find.widgetWithText(ListTile, 'Sair'));
       await tester.tocar(find.widgetWithText(TextButton, 'Sair'));
 
       expect(auth.conta, isNull);

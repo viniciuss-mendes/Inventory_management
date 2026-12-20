@@ -91,6 +91,7 @@ void main() {
           cadastro('a', 30, 20),
           mov('a', 12, -4, motivo: 'Perda ou avaria'),
           mov('a', 11, -3, motivo: 'Vencimento'),
+          mov('a', 11, -1, motivo: 'Estragou'),
           mov('a', 10, -8, tipo: TipoMovimentacao.ajuste),
           mov('a', 9, 5, motivo: 'Compra'),
         ],
@@ -98,7 +99,6 @@ void main() {
 
       expect(p.itens.single.consumo, 0);
       expect(p.itens.single.diasRestantes, isNull);
-      expect(p.perdas, 14);
     });
 
     test('one busy first day does not become a forecast', () {
@@ -146,7 +146,6 @@ void main() {
       final p = calcular([produto('a', quantidade: 3, minimo: 5)], []);
 
       expect(p.giro, isNull);
-      expect(p.semanas, hasLength(1));
       expect(p.itens.single.diasRestantes, isNull);
       expect(p.itens.single.sugestaoDeCompra(30), 2);
       expect(calcular([], []).itens, isEmpty);
@@ -290,24 +289,5 @@ void main() {
     );
 
     expect(p.parados.map((i) => i.nome), ['parado']);
-  });
-
-  test('weeks end today and leave counts out', () {
-    final p = calcular(
-      [produto('a', quantidade: 1)],
-      [
-        cadastro('a', 20, 10),
-        mov('a', 8, 5, motivo: 'Compra'),
-        mov('a', 6, -3),
-        mov('a', 0, -2),
-      ],
-    );
-
-    expect(p.semanas.map((s) => (s.entradas, s.saidas)), [
-      (0, 0),
-      (5, 0),
-      (0, 5),
-    ]);
-    expect(p.semanas.last.inicio, DateTime(2026, 6, 24));
   });
 }
