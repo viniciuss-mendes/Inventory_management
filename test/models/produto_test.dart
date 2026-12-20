@@ -94,10 +94,13 @@ void main() {
     SituacaoProduto situacao(Produto p) => p.situacao(agora);
 
     expect(
-      situacao(_produto(quantidade: 0, validade: DateTime(2026, 5))),
+      situacao(_produto(validade: DateTime(2026, 5))),
       SituacaoProduto.vencido,
     );
-    expect(situacao(_produto(quantidade: 0)), SituacaoProduto.semEstoque);
+    expect(
+      situacao(_produto(quantidade: 0, validade: DateTime(2026, 5))),
+      SituacaoProduto.semEstoque,
+    );
     expect(
       situacao(_produto(validade: DateTime(2026, 6, 10))),
       SituacaoProduto.vencendo,

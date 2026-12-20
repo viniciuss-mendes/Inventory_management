@@ -16,12 +16,13 @@ void main() {
     role: UserRole.pending,
   );
 
-  testWidgets('lists pending people first and hides admins', (tester) async {
+  testWidgets('lists pending people first and locks your own role',
+      (tester) async {
     await pumpApp(
       tester,
-      home: const PaginaFuncionarios(),
+      home: PaginaFuncionarios(usuario: anaAdmin),
       users: InMemoryUserRepository([
-        ana,
+        anaAdmin,
         bia,
         const AppUser(
           id: 'u3',
@@ -34,9 +35,13 @@ void main() {
 
     expect(
       tester.getTopLeft(find.text('Bia')).dy,
-      lessThan(tester.getTopLeft(find.text('Ana Lima')).dy),
+      lessThan(tester.getTopLeft(find.text('Ana Lima (você)')).dy),
     );
-    expect(find.text('Caio'), findsNothing);
+
+    await tester.tocar(find.text('Ana Lima (você)'));
+    expect(find.byType(PaginaUser), findsNothing);
+    await tester.tocar(find.text('Caio'));
+    expect(find.byType(PaginaUser), findsOneWidget);
   });
 
   testWidgets('shows a message for an unknown user', (tester) async {

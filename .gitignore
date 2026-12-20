@@ -63,3 +63,6 @@ key.properties
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
+
+# Node (rules_test)
+node_modules/

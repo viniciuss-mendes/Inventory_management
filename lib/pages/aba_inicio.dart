@@ -47,7 +47,7 @@ class _AbaInicioState extends State<AbaInicio> {
     final services = Services.read(context);
     _recentes = services.products.watchMovements(limit: 5);
     if (widget.usuario.role.canManageUsers) {
-      _equipe = services.users.watchManageable();
+      _equipe = services.users.watchAll();
     }
   }
 

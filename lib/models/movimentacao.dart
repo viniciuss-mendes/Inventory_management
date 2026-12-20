@@ -24,6 +24,11 @@ class EstoqueInsuficienteException implements Exception {
   final int disponivel;
 }
 
+/// Thrown when the product was deleted in the meantime.
+class ProdutoInexistenteException implements Exception {
+  const ProdutoInexistenteException();
+}
+
 /// An entry of the stock history. Entries are never edited or deleted.
 class Movimentacao {
   const Movimentacao({

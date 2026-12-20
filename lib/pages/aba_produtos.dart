@@ -19,8 +19,8 @@ enum FiltroProduto {
   bool aceita(Produto p, DateTime agora) => switch (this) {
         todos => true,
         baixo => p.estoqueBaixo,
-        vencendo => p.isExpiringSoon(agora),
-        vencidos => p.isExpired(agora),
+        vencendo => p.situacao(agora) == SituacaoProduto.vencendo,
+        vencidos => p.situacao(agora) == SituacaoProduto.vencido,
       };
 }
 

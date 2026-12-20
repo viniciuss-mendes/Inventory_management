@@ -38,20 +38,20 @@ void main() {
     await repository.create(ana);
 
     await repository.updateRole('u1', UserRole.employee);
+    await pumpEventQueue();
 
     expect((await repository.getById('u1'))?.role, UserRole.employee);
   });
 
-  test('watchManageable lists pending users and employees, not admins',
-      () async {
+  test('watchAll lists everyone', () async {
     await repository.create(ana);
     await repository
         .create(ana.copyWith(role: UserRole.employee).toSaved('u2'));
     await repository.create(ana.copyWith(role: UserRole.admin).toSaved('u3'));
 
-    final users = await repository.watchManageable().first;
+    final users = await repository.watchAll().first;
 
-    expect(users.map((u) => u.id), unorderedEquals(['u1', 'u2']));
+    expect(users.map((u) => u.id), unorderedEquals(['u1', 'u2', 'u3']));
   });
 }
 

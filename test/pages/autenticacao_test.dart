@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:inventory_management/models/app_user.dart';
 import 'package:inventory_management/models/user_role.dart';
 import 'package:inventory_management/pages/pagina_login.dart';
 import 'package:inventory_management/pages/pagina_principal.dart';
@@ -157,12 +158,23 @@ void main() {
       expect(find.text('As senhas devem ser iguais'), findsOneWidget);
     });
 
-    testWidgets('creates a pending user and waits for approval',
+    testWidgets('creates a pending user, confirms the email, then waits',
         (tester) async {
+      final auth = FakeAuthRepository();
       final users = InMemoryUserRepository();
-      await pumpApp(tester, users: users);
+      await pumpApp(tester, auth: auth, users: users);
 
       await cadastrar(tester, validos);
+      expect(find.text('Confirme seu e-mail'), findsOneWidget);
+      expect(auth.linksEnviados, 1);
+
+      await tester.tocar(find.text('Já confirmei'));
+      expect(find.textContaining('Ainda não confirmado'), findsOneWidget);
+      await tester.tocar(find.text('Enviar de novo'));
+      expect(auth.linksEnviados, 2);
+
+      auth.linkAberto = true;
+      await tester.tocar(find.text('Já confirmei'));
 
       expect(find.text('Aguardando aprovação'), findsOneWidget);
       final criado = await users.getById('new-user');
@@ -181,6 +193,51 @@ void main() {
   });
 
   group('session', () {
+    testWidgets('a role gives no access before the email is confirmed',
+        (tester) async {
+      final auth = FakeAuthRepository(
+        conta: const AuthUser(id: 'u1', email: 'ana@example.com'),
+      );
+      await pumpApp(tester, auth: auth, users: InMemoryUserRepository([ana]));
+      expect(find.byType(PaginaPrincipal), findsNothing);
+
+      // Opening the link and coming back to the app is enough.
+      auth.linkAberto = true;
+      for (final estado in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(estado);
+      }
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PaginaPrincipal), findsOneWidget);
+    });
+
+    testWidgets('a promotion shows who waits for approval right away',
+        (tester) async {
+      final users = InMemoryUserRepository([
+        ana,
+        const AppUser(
+          id: 'u2',
+          name: 'Bia',
+          email: 'bia@example.com',
+          role: UserRole.pending,
+        ),
+      ]);
+      await pumpApp(
+        tester,
+        auth: FakeAuthRepository(conta: FakeAuthRepository.contaAna),
+        users: users,
+      );
+      expect(find.text('1 pessoa aguarda aprovação'), findsNothing);
+
+      await users.updateRole('u1', UserRole.admin);
+      await tester.pumpAndSettle();
+
+      expect(find.text('1 pessoa aguarda aprovação'), findsOneWidget);
+    });
+
     testWidgets('is restored, and approval opens the app by itself',
         (tester) async {
       final users = InMemoryUserRepository([

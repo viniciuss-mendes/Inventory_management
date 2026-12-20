@@ -168,40 +168,70 @@ class ItemDeMovimentacao extends StatelessWidget {
     final quando =
         mostrarDia ? '${formatarDia(m.data, DateTime.now())}, $hora' : hora;
 
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-      leading: CircleAvatar(
-        backgroundColor: cor.withValues(alpha: 0.14),
-        child: Icon(icone, color: cor, size: 20, semanticLabel: m.tipo.label),
-      ),
-      title: Text(
-        mostrarProduto ? m.produtoNome : m.motivo,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: Text(
-        [
-          if (mostrarProduto) m.motivo else m.tipo.label,
-          m.usuarioNome,
-          quando,
-        ].where((t) => t.isNotEmpty).join(' · '),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 13, color: AppColors.textoSuave),
-      ),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(
-            '$sinal${formatarNumero(m.quantidade)}',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          ),
-          Text(
-            'saldo ${formatarNumero(m.saldo)}',
-            style: const TextStyle(fontSize: 12, color: AppColors.textoSuave),
-          ),
-        ],
+    // Not a ListTile: its fixed height cuts the numbers off with large text.
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(
+          children: [
+            CircleAvatar(
+              backgroundColor: cor.withValues(alpha: 0.14),
+              child: Icon(
+                icone,
+                color: cor,
+                size: 20,
+                semanticLabel: m.tipo.label,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    mostrarProduto ? m.produtoNome : m.motivo,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
+                  Text(
+                    [
+                      if (mostrarProduto) m.motivo else m.tipo.label,
+                      m.usuarioNome,
+                      quando,
+                    ].where((t) => t.isNotEmpty).join(' · '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textoSuave,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  '$sinal${formatarNumero(m.quantidade)}',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  'saldo ${formatarNumero(m.saldo)}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textoSuave,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

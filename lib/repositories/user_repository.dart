@@ -2,16 +2,20 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/app_user.dart';
 import '../models/user_role.dart';
+import 'sem_conexao_exception.dart';
 
 /// Access to user profiles and their roles.
 abstract class UserRepository {
   Future<AppUser?> getById(String id);
 
   /// Follows a profile, so a role change applies without signing in again.
+  ///
+  /// Emits null when there is no profile, and [SemConexaoException] while that
+  /// cannot be known.
   Stream<AppUser?> watchById(String id);
 
-  /// Users that an administrator can manage: pending and employees.
-  Stream<List<AppUser>> watchManageable();
+  /// Everyone who signed up. Only administrators can read it.
+  Stream<List<AppUser>> watchAll();
 
   Future<void> create(AppUser user);
 
@@ -35,21 +39,21 @@ class FirestoreUserRepository implements UserRepository {
 
   @override
   Stream<AppUser?> watchById(String id) {
-    return _collection.doc(id).snapshots().map((doc) {
+    return _collection
+        .doc(id)
+        .snapshots(includeMetadataChanges: true)
+        .map((doc) {
       final data = doc.data();
+      if (data == null && doc.metadata.isFromCache) {
+        throw const SemConexaoException();
+      }
       return data == null ? null : AppUser.fromMap(doc.id, data);
     });
   }
 
   @override
-  Stream<List<AppUser>> watchManageable() {
-    return _collection
-        .where(
-          'role',
-          whereIn: [UserRole.pending.label, UserRole.employee.label],
-        )
-        .snapshots()
-        .map(
+  Stream<List<AppUser>> watchAll() {
+    return _collection.snapshots().map(
           (snapshot) => snapshot.docs
               .map((doc) => AppUser.fromMap(doc.id, doc.data()))
               .toList(),
@@ -62,6 +66,9 @@ class FirestoreUserRepository implements UserRepository {
 
   @override
   Future<void> updateRole(String userId, UserRole role) {
-    return _collection.doc(userId).update({'role': role.label});
+    // A transaction, because it fails without a connection instead of waiting.
+    return _collection.firestore.runTransaction((transaction) async {
+      transaction.update(_collection.doc(userId), {'role': role.label});
+    });
   }
 }
