@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/app_user.dart';
 import '../models/movimentacao.dart';
 import '../models/produto.dart';
+import 'sem_conexao_exception.dart';
 
 /// Access to the stock. Screens depend on this interface, not on Firestore,
 /// which keeps them easy to test.
@@ -10,7 +11,11 @@ import '../models/produto.dart';
 /// The quantity of a product only changes together with a [Movimentacao], so
 /// the history always explains the current stock. The Firestore rules enforce
 /// the same thing.
+///
+/// Every change needs a connection, and fails without one instead of waiting
+/// to be sent later.
 abstract class ProductRepository {
+  /// Emits [SemConexaoException] while the stock cannot be loaded.
   Stream<List<Produto>> watchAll();
 
   /// Emits null when the product does not exist (or was deleted).
@@ -26,7 +31,8 @@ abstract class ProductRepository {
 
   /// Changes the quantity of a product and records why.
   ///
-  /// Throws [EstoqueInsuficienteException] if there are not enough units.
+  /// Throws [EstoqueInsuficienteException] if there are not enough units, and
+  /// [ProdutoInexistenteException] if the product was deleted.
   Future<void> move({
     required String produtoId,
     required TipoMovimentacao tipo,
@@ -53,11 +59,14 @@ class FirestoreProductRepository implements ProductRepository {
 
   @override
   Stream<List<Produto>> watchAll() {
-    return _produtos.snapshots().map(
-          (snapshot) => snapshot.docs
-              .map((doc) => _toProduto(doc.id, doc.data()))
-              .toList(),
-        );
+    return _produtos.snapshots(includeMetadataChanges: true).map((snapshot) {
+      if (snapshot.docs.isEmpty && snapshot.metadata.isFromCache) {
+        throw const SemConexaoException();
+      }
+      return snapshot.docs
+          .map((doc) => _toProduto(doc.id, doc.data()))
+          .toList();
+    });
   }
 
   @override
@@ -72,38 +81,47 @@ class FirestoreProductRepository implements ProductRepository {
   Future<void> add(Produto produto, {required AppUser autor}) {
     final doc = _produtos.doc();
     final movimentacao = _movimentacoes.doc();
-    final batch = _firestore.batch()
-      ..set(doc, {
-        for (final campo in _campos(produto).entries)
-          if (campo.value != null) campo.key: campo.value,
-        'quantidade': produto.quantidade,
-        'ultimaMovimentacao': movimentacao.id,
-      })
-      ..set(
-        movimentacao,
-        _movimentacaoMap(
-          produtoId: doc.id,
-          produtoNome: produto.nome,
-          tipo: TipoMovimentacao.ajuste,
-          variacao: produto.quantidade,
-          saldo: produto.quantidade,
-          motivo: 'Estoque inicial',
-          autor: autor,
-        ),
-      );
-    return batch.commit();
-  }
-
-  @override
-  Future<void> update(Produto produto) {
-    return _produtos.doc(produto.id).update({
-      for (final campo in _campos(produto).entries)
-        campo.key: campo.value ?? FieldValue.delete(),
+    // Transactions fail without a connection. A plain write would wait for one
+    // forever, and be sent twice if the user tried again.
+    return _firestore.runTransaction((transaction) async {
+      transaction
+        ..set(doc, {
+          for (final campo in _campos(produto).entries)
+            if (campo.value != null) campo.key: campo.value,
+          'quantidade': produto.quantidade,
+          'ultimaMovimentacao': movimentacao.id,
+        })
+        ..set(
+          movimentacao,
+          _movimentacaoMap(
+            produtoId: doc.id,
+            produtoNome: produto.nome,
+            tipo: TipoMovimentacao.ajuste,
+            variacao: produto.quantidade,
+            saldo: produto.quantidade,
+            motivo: 'Estoque inicial',
+            autor: autor,
+          ),
+        );
     });
   }
 
   @override
-  Future<void> delete(String id) => _produtos.doc(id).delete();
+  Future<void> update(Produto produto) {
+    return _firestore.runTransaction((transaction) async {
+      transaction.update(_produtos.doc(produto.id), {
+        for (final campo in _campos(produto).entries)
+          campo.key: campo.value ?? FieldValue.delete(),
+      });
+    });
+  }
+
+  @override
+  Future<void> delete(String id) {
+    return _firestore.runTransaction((transaction) async {
+      transaction.delete(_produtos.doc(id));
+    });
+  }
 
   @override
   Future<void> move({
@@ -121,7 +139,7 @@ class FirestoreProductRepository implements ProductRepository {
     return _firestore.runTransaction((transaction) async {
       final snapshot = await transaction.get(doc);
       final data = snapshot.data();
-      if (data == null) throw StateError('Product $produtoId does not exist.');
+      if (data == null) throw const ProdutoInexistenteException();
 
       final produto = _toProduto(produtoId, data);
       final variacao = Movimentacao.calcularVariacao(

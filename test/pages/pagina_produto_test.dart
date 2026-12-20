@@ -42,7 +42,7 @@ void main() {
       await tester.tocar(find.text('Saída'));
       await informar(tester, '4');
       await tester.tocar(find.text('Perda ou avaria'));
-      expect(find.text('Estoque: 10 → 6 un.'), findsOneWidget);
+      expect(find.text('Estoque: de 10 para 6 un.'), findsOneWidget);
       await tester.tocar(find.text('Confirmar'));
 
       expect(find.text('6 un.'), findsOneWidget);
@@ -81,6 +81,17 @@ void main() {
 
       expect(find.text('Só há 5 unidades em estoque.'), findsOneWidget);
       expect(products.items.single.quantidade, 5);
+    });
+
+    testWidgets('explains when the product was deleted meanwhile',
+        (tester) async {
+      final products = await abrir(tester);
+      await tester.tocar(find.text('Saída'));
+
+      await products.delete('p0');
+      await tester.tocar(find.text('Confirmar'));
+
+      expect(find.text('Este produto foi excluído.'), findsOneWidget);
     });
 
     testWidgets('a physical count sets the total', (tester) async {

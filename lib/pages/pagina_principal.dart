@@ -136,7 +136,8 @@ class _PaginaPrincipalState extends State<PaginaPrincipal> {
                   produtos: produtos,
                   aoVerProdutos: _verProdutos,
                   aoVerHistorico: () => setState(() => _aba = _historico),
-                  aoVerEquipe: () => _abrir(const PaginaFuncionarios()),
+                  aoVerEquipe: () =>
+                      _abrir(PaginaFuncionarios(usuario: widget.usuario)),
                   aoCriar: () => _novoProduto(produtos),
                   aoEscanear: () => _escanear(produtos),
                   aoExportar: () => _exportar(produtos),
@@ -155,7 +156,8 @@ class _PaginaPrincipalState extends State<PaginaPrincipal> {
                 AbaConta(
                   usuario: widget.usuario,
                   aoVerEquipe: widget.usuario.role.canManageUsers
-                      ? () => _abrir(const PaginaFuncionarios())
+                      ? () =>
+                          _abrir(PaginaFuncionarios(usuario: widget.usuario))
                       : null,
                   aoExportar: () => _exportar(produtos),
                 ),

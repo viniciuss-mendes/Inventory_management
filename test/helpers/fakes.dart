@@ -43,7 +43,11 @@ class FakeAuthRepository implements AuthRepository {
       : _conta = _Valor(conta);
 
   static const senha = 'secret1';
-  static const contaAna = AuthUser(id: 'u1', email: 'ana@example.com');
+  static const contaAna = AuthUser(
+    id: 'u1',
+    email: 'ana@example.com',
+    verified: true,
+  );
 
   final _Valor<AuthUser?> _conta;
 
@@ -51,6 +55,10 @@ class FakeAuthRepository implements AuthRepository {
   final AuthFailure? falhaDoGoogle;
 
   String? emailDeRecuperacao;
+
+  /// Whether the user has opened the confirmation link.
+  bool linkAberto = false;
+  int linksEnviados = 0;
 
   AuthUser? get conta => _conta.atual;
 
@@ -72,6 +80,7 @@ class FakeAuthRepository implements AuthRepository {
       id: 'google-user',
       email: 'gil@example.com',
       name: 'Gil Souza',
+      verified: true,
     );
   }
 
@@ -84,8 +93,15 @@ class FakeAuthRepository implements AuthRepository {
       throw const AuthException(AuthFailure.emailInUse);
     }
     _conta.atual = AuthUser(id: 'new-user', email: email);
+    await sendEmailVerification();
     return 'new-user';
   }
+
+  @override
+  Future<void> sendEmailVerification() async => linksEnviados++;
+
+  @override
+  Future<bool> checkEmailVerified() async => linkAberto;
 
   @override
   Future<void> sendPasswordReset(String email) async =>
@@ -108,12 +124,8 @@ class InMemoryUserRepository implements UserRepository {
   Stream<AppUser?> watchById(String id) => _users.observar().map((u) => u[id]);
 
   @override
-  Stream<List<AppUser>> watchManageable() {
-    return _users.observar().map(
-          (users) =>
-              users.values.where((u) => u.role != UserRole.admin).toList(),
-        );
-  }
+  Stream<List<AppUser>> watchAll() =>
+      _users.observar().map((users) => users.values.toList());
 
   @override
   Future<void> create(AppUser user) async =>
@@ -176,7 +188,8 @@ class InMemoryProductRepository implements ProductRepository {
     required String motivo,
     required AppUser autor,
   }) async {
-    final produto = items.firstWhere((p) => p.id == produtoId);
+    final produto = items.where((p) => p.id == produtoId).firstOrNull;
+    if (produto == null) throw const ProdutoInexistenteException();
     final variacao = Movimentacao.calcularVariacao(
       tipo: tipo,
       atual: produto.quantidade,

@@ -123,6 +123,8 @@ class _FolhaMovimentacaoState extends State<_FolhaMovimentacao> {
     } on EstoqueInsuficienteException catch (e) {
       // Someone else moved this product while the form was open.
       _falhar('Só há ${e.disponivel} unidades em estoque.');
+    } on ProdutoInexistenteException {
+      _falhar('Este produto foi excluído.');
     } on Exception {
       _falhar('Não foi possível registrar. Verifique sua conexão.');
     }
@@ -220,7 +222,7 @@ class _FolhaMovimentacaoState extends State<_FolhaMovimentacao> {
           Text(
             saldo == null
                 ? 'Informe a quantidade'
-                : 'Estoque: ${formatarNumero(widget.produto.quantidade)} → '
+                : 'Estoque: de ${formatarNumero(widget.produto.quantidade)} para '
                     '${formatarNumero(saldo)} un.',
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 16),

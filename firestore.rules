@@ -12,14 +12,22 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(uid)).data.role;
     }
 
+    // Anyone can sign up with an address they do not own. Until its owner opens the
+    // confirmation link, a role gives no access.
+    function emailVerified() {
+      return request.auth.token.email_verified == true;
+    }
+
     function isAdmin() {
       return signedIn()
+        && emailVerified()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && roleOf(request.auth.uid) == 'Administrador';
     }
 
     function canManageStock() {
       return signedIn()
+        && emailVerified()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && roleOf(request.auth.uid) in ['Funcionário', 'Administrador'];
     }
@@ -35,6 +43,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['nome', 'email', 'role'])
         && request.resource.data.role == 'Aguardando permissão'
         && request.resource.data.nome is string
+        && request.resource.data.nome.size() > 0
+        && request.resource.data.nome.size() <= 200
         && request.resource.data.email == request.auth.token.email;
 
       // Only administrators change roles, never their own, and nothing else.
@@ -64,7 +74,7 @@ service cloud.firestore {
           && d.setor is string && d.setor.size() <= 200
           && d.quantidade is int && d.quantidade >= 0
           && d.ultimaMovimentacao is string
-          && d.get('codigo', '') is string
+          && d.get('codigo', '') is string && d.get('codigo', '').size() <= 200
           && d.get('minimo', 0) is int && d.get('minimo', 0) >= 0
           && d.get('custo', 0) is number && d.get('custo', 0) >= 0
           && d.get('lote', 0) is int

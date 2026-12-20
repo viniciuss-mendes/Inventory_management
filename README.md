@@ -4,7 +4,13 @@
 
 A mobile app built with **Flutter** and **Firebase** for managing a company's stock and its employees, with role-based access control.
 
-> **Status:** the app is migrated to Dart 3 with null safety, has a data layer and automated tests, and the Android project builds a debug APK. It has not been run on a device or emulator yet, and the iOS project has not been migrated. See [known issues](#known-issues).
+> **Status:** working on Android, tested on a Samsung Galaxy S25 FE (Android 17). The iOS project has not been migrated yet. See [known issues](#known-issues).
+
+| Dashboard | Products | Stock out | Alerts |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/dashboard.png" width="200" alt="Dashboard with stock value, low stock and expired products"> | <img src="docs/screenshots/products.png" width="200" alt="Product list with search, filters and status"> | <img src="docs/screenshots/stock-out.png" width="200" alt="Form that records a stock exit with its reason"> | <img src="docs/screenshots/alerts.png" width="200" alt="Products that need attention, most urgent first"> |
+
+<sub>The app's own screens, rendered with sample data.</sub>
 
 ## Features
 
@@ -18,12 +24,12 @@ A mobile app built with **Flutter** and **Firebase** for managing a company's st
 
 **Accounts and access**
 - Sign in with email and password or with Google, password reset by email, and a session that survives restarts.
-- **Self-registration with approval:** new users start as `Aguardando permissão` (pending). When an administrator approves them, the app opens by itself.
+- **Self-registration with approval:** new users confirm their email and start as `Aguardando permissão` (pending). When an administrator approves them, the app opens by itself.
 - **Role-based access,** enforced by Firestore rules:
   - `Funcionário` (employee): views, adds, edits and moves products.
-  - `Administrador` (administrator): also deletes products and manages the team.
+  - `Administrador` (administrator): also deletes products and manages the team, including other administrators.
 
-The app has a dark interface in Brazilian Portuguese.
+The app has a dark interface in Brazilian Portuguese. Contrast, tap targets, screen reader labels and large text are checked by automated tests.
 
 ## Tech stack
 
@@ -33,7 +39,7 @@ The app has a dark interface in Brazilian Portuguese.
 | Authentication | Firebase Authentication, `google_sign_in` |
 | Database | Cloud Firestore |
 | Barcode scanner | `mobile_scanner` |
-| Testing | `flutter_test`, `fake_cloud_firestore` |
+| Testing | `flutter_test`, `fake_cloud_firestore`, Firestore emulator |
 | CI | GitHub Actions |
 
 ## Architecture
@@ -54,8 +60,9 @@ lib/
 test/
 ├── models/ utils/       # Unit tests
 ├── repositories/        # Repository tests against a fake Firestore
-├── pages/               # Widget tests of the user flows
+├── pages/               # Widget tests of the user flows and of accessibility
 └── helpers/             # In-memory fakes and a test app harness
+rules_test/              # Security rules tests against the Firestore emulator
 ```
 
 A product quantity only changes in the same transaction that writes an entry to `movimentacoes`. The security rules reject any other write, and history entries cannot be edited or deleted.
@@ -109,16 +116,22 @@ flutter analyze
 flutter test
 ```
 
-The same three steps run on every push and pull request through [GitHub Actions](.github/workflows/ci.yml).
+The security rules have their own tests, which need Node.js, Java 25 or newer and the [Firebase CLI](https://firebase.google.com/docs/cli):
+
+```bash
+npm ci --prefix rules_test
+firebase emulators:exec --only firestore --project demo-inventory "npm test --prefix rules_test"
+```
+
+[GitHub Actions](.github/workflows/ci.yml) runs all of this on every push to `main` and every pull request, and also builds a debug APK.
 
 ## Known issues
 
-- The Android project was regenerated with the current Flutter template (Gradle 9, Kotlin, Google Services plugin) and builds a debug APK. The app has **not** been run on a device or emulator since the migration, so the Firebase flows are verified only by tests against fakes.
+- Every change to the stock needs an internet connection. Without one, the app shows an error instead of saving it for later, so nothing is recorded twice.
 - Google sign-in, the barcode scanner and the CSV share sheet depend on the device and are not covered by automated tests.
-- Stock changes need an internet connection, because they run in a transaction.
+- Administrators approve people but cannot remove an account from the app. That is done in the Firebase console.
 - The iOS project dates from 2022 and has not been migrated.
 - Releases are signed with the debug key; configure your own signing before publishing.
-- The Firestore rules in `firestore.rules` were tested against the local emulator, but not yet against the app running on a device.
 
 ## Roadmap
 
@@ -129,13 +142,16 @@ The same three steps run on every push and pull request through [GitHub Actions]
 - [x] Set up continuous integration
 - [x] Migrate the Android project and build a debug APK
 - [x] Dark redesign, stock history, alerts, barcode scanner and Google sign-in
-- [ ] Run the app on a device or emulator and add screenshots
+- [x] Version and test the Firestore security rules
+- [x] Run the app on a real device
+- [x] Email confirmation and accessibility tests
 - [ ] Migrate the iOS project
-- [x] Version Firestore security rules
 
 ## Security
 
-Never commit `google-services.json`, `GoogleService-Info.plist`, keystores or `.env` files. They are listed in `.gitignore`. Restrict the Firebase API key to this app in the Google Cloud console and deploy `firestore.rules` to protect Firestore.
+- Access is decided by `firestore.rules`, not by the app: a role only counts after the email is confirmed, users cannot change their own role, and the stock history cannot be rewritten.
+- Never commit `google-services.json`, `GoogleService-Info.plist`, keystores or `.env` files. They are listed in `.gitignore`.
+- Restrict the Firebase API key to this app in the Google Cloud console, and deploy the rules before using the app with real data.
 
 ## License
 
