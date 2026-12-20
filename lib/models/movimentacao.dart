@@ -43,6 +43,11 @@ class Movimentacao {
     required this.data,
   });
 
+  /// Reason of the entry that records the quantity of a new product.
+  static const motivoInicial = 'Estoque inicial';
+
+  static const _motivosDePerda = {'Perda ou avaria', 'Vencimento'};
+
   final String? id;
   final String produtoId;
   final String produtoNome;
@@ -56,6 +61,14 @@ class Movimentacao {
   final String motivo;
   final String usuarioNome;
   final DateTime data;
+
+  /// Units that left because someone needed them.
+  bool get ehConsumo =>
+      tipo == TipoMovimentacao.saida && !_motivosDePerda.contains(motivo);
+
+  /// Units that left because they broke or expired.
+  bool get ehPerda =>
+      tipo == TipoMovimentacao.saida && _motivosDePerda.contains(motivo);
 
   /// The signed change that moving [informado] units causes on [atual].
   ///

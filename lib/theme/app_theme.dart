@@ -18,6 +18,10 @@ abstract final class AppColors {
   static const positivo = Color(0xFF4CC38A);
   static const alerta = Color(0xFFF2B347);
   static const critico = Color(0xFFFF8080);
+
+  // Chart series. Checked for contrast and color blindness on [superficie].
+  static const serieEntrada = Color(0xFF3987E5);
+  static const serieSaida = Color(0xFFD95926);
 }
 
 ThemeData buildAppTheme() {
@@ -98,6 +102,9 @@ ThemeData buildAppTheme() {
     navigationBarTheme: const NavigationBarThemeData(
       backgroundColor: AppColors.superficie,
       height: 72,
+    ),
+    navigationRailTheme: const NavigationRailThemeData(
+      backgroundColor: AppColors.superficie,
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: AppColors.superficie,

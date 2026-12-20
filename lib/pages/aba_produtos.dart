@@ -70,6 +70,8 @@ class AbaProdutos extends StatefulWidget {
     required this.aoAbrir,
     required this.aoCriar,
     required this.aoEscanear,
+    this.selecionado,
+    this.detalhes,
   });
 
   final List<Produto> produtos;
@@ -79,6 +81,12 @@ class AbaProdutos extends StatefulWidget {
   final ValueChanged<Produto> aoAbrir;
   final VoidCallback aoCriar;
   final VoidCallback aoEscanear;
+
+  /// Id of the product shown in [detalhes].
+  final String? selecionado;
+
+  /// Shown next to the list. Null when there is only room for the list.
+  final Widget? detalhes;
 
   @override
   State<AbaProdutos> createState() => _AbaProdutosState();
@@ -108,6 +116,18 @@ class _AbaProdutosState extends State<AbaProdutos> {
 
   @override
   Widget build(BuildContext context) {
+    final detalhes = widget.detalhes;
+    if (detalhes == null) return _painelDaLista();
+    return Row(
+      children: [
+        SizedBox(width: 380, child: _painelDaLista()),
+        const VerticalDivider(),
+        Expanded(child: detalhes),
+      ],
+    );
+  }
+
+  Widget _painelDaLista() {
     final setores = setoresDe(widget.produtos);
     // The selected sector disappears when its last product is deleted.
     final setor = setores.contains(_setor) ? _setor : null;
@@ -207,6 +227,8 @@ class _AbaProdutosState extends State<AbaProdutos> {
       separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (context, i) => ItemDeProduto(
         produto: visiveis[i],
+        selecionado:
+            widget.detalhes != null && visiveis[i].id == widget.selecionado,
         aoTocar: () => widget.aoAbrir(visiveis[i]),
       ),
     );

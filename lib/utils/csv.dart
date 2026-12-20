@@ -1,3 +1,4 @@
+import '../models/planejamento.dart';
 import '../models/produto.dart';
 import 'formatos.dart';
 
@@ -7,9 +8,8 @@ import 'formatos.dart';
 /// expects in Portuguese.
 String gerarCsvDeProdutos(List<Produto> produtos) {
   String data(DateTime? d) => d == null ? '' : formatarData(d);
-  String valor(double v) => v.toStringAsFixed(2).replaceAll('.', ',');
 
-  final linhas = [
+  return _montar([
     [
       'Nome',
       'Código',
@@ -30,14 +30,47 @@ String gerarCsvDeProdutos(List<Produto> produtos) {
         '${p.lote ?? ''}',
         '${p.quantidade}',
         '${p.minimo}',
-        valor(p.custo),
-        valor(p.valorTotal),
+        _decimal(p.custo),
+        _decimal(p.valorTotal),
         data(p.fabricacao),
         data(p.validade),
       ],
-  ];
-  return '\uFEFF${linhas.map((l) => l.join(';')).join('\r\n')}\r\n';
+  ]);
 }
+
+/// Builds the list of what to buy to get through [dias] days.
+String gerarCsvDeCompra(Planejamento planejamento, int dias) {
+  return _montar([
+    [
+      'Produto',
+      'Código',
+      'Setor',
+      'Em estoque',
+      'Saída por dia',
+      'Dias restantes',
+      'Comprar',
+      'Custo unitário',
+      'Custo total',
+    ],
+    for (final i in planejamento.paraComprar(dias))
+      [
+        _texto(i.nome),
+        _texto(i.principal.codigo),
+        _texto(i.principal.setor),
+        '${i.disponivel}',
+        _decimal(i.consumoDiario ?? 0),
+        '${i.diasRestantes ?? ''}',
+        '${i.sugestaoDeCompra(dias)}',
+        _decimal(i.custo),
+        _decimal(i.sugestaoDeCompra(dias) * i.custo),
+      ],
+  ]);
+}
+
+String _montar(List<List<String>> linhas) =>
+    '\uFEFF${linhas.map((l) => l.join(';')).join('\r\n')}\r\n';
+
+String _decimal(double valor) => valor.toStringAsFixed(2).replaceAll('.', ',');
 
 /// Quotes user text. A leading apostrophe stops spreadsheets from running
 /// values such as "=1+1" as formulas.

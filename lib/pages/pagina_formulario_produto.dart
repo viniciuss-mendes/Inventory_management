@@ -9,7 +9,6 @@ import '../utils/valores.dart';
 import '../widgets/estados.dart';
 import '../widgets/itens.dart';
 import '../widgets/layout_autenticacao.dart' show RotuloOuProgresso;
-import 'pagina_scanner.dart';
 
 /// Creates a product, or edits [produto] when one is given.
 ///
@@ -88,10 +87,7 @@ class _PaginaFormularioProdutoState extends State<PaginaFormularioProduto> {
   }
 
   Future<void> _escanear() async {
-    final codigo = await Navigator.push<String>(
-      context,
-      MaterialPageRoute(builder: (_) => const PaginaScanner()),
-    );
+    final codigo = await Services.read(context).escanear(context);
     if (codigo != null && mounted) _codigo.text = codigo;
   }
 
@@ -145,138 +141,143 @@ class _PaginaFormularioProdutoState extends State<PaginaFormularioProduto> {
         key: _formKey,
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextFormField(
-                key: const Key('campo-nome'),
-                controller: _nome,
-                inputFormatters: _limite,
-                textCapitalization: TextCapitalization.sentences,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(labelText: 'Nome *'),
-                validator: _obrigatorio('Digite o nome'),
-              ),
-              const SizedBox(height: 14),
-              TextFormField(
-                key: const Key('campo-setor'),
-                controller: _setor,
-                inputFormatters: _limite,
-                textCapitalization: TextCapitalization.sentences,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(labelText: 'Setor *'),
-                validator: _obrigatorio('Digite o setor'),
-              ),
-              if (widget.setores.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final s in widget.setores.take(6))
-                        ActionChip(
-                          label: Text(s),
-                          onPressed: () => _setor.text = s,
-                        ),
-                    ],
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFormField(
+                    key: const Key('campo-nome'),
+                    controller: _nome,
+                    inputFormatters: _limite,
+                    textCapitalization: TextCapitalization.sentences,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(labelText: 'Nome *'),
+                    validator: _obrigatorio('Digite o nome'),
                   ),
-                ),
-              if (!_editando) ...[
-                const SizedBox(height: 14),
-                TextFormField(
-                  key: const Key('campo-quantidade'),
-                  controller: _quantidade,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: _digitos,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: 'Quantidade em estoque *',
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    key: const Key('campo-setor'),
+                    controller: _setor,
+                    inputFormatters: _limite,
+                    textCapitalization: TextCapitalization.sentences,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(labelText: 'Setor *'),
+                    validator: _obrigatorio('Digite o setor'),
                   ),
-                  validator: _obrigatorio('Digite a quantidade'),
-                ),
-              ],
-              const TituloDeSecao('Controle (opcional)'),
-              TextFormField(
-                key: const Key('campo-codigo'),
-                controller: _codigo,
-                // A scanned QR code skips the formatters.
-                inputFormatters: _limite,
-                validator: (v) => v!.trim().length > Produto.limiteDeTexto
-                    ? 'Código muito longo'
-                    : null,
-                textInputAction: TextInputAction.next,
-                decoration: InputDecoration(
-                  labelText: 'Código de barras ou SKU',
-                  suffixIcon: IconButton(
-                    tooltip: 'Escanear código',
-                    icon: const Icon(Icons.qr_code_scanner),
-                    onPressed: _escanear,
+                  if (widget.setores.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final s in widget.setores.take(6))
+                            ActionChip(
+                              label: Text(s),
+                              onPressed: () => _setor.text = s,
+                            ),
+                        ],
+                      ),
+                    ),
+                  if (!_editando) ...[
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      key: const Key('campo-quantidade'),
+                      controller: _quantidade,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: _digitos,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'Quantidade em estoque *',
+                      ),
+                      validator: _obrigatorio('Digite a quantidade'),
+                    ),
+                  ],
+                  const TituloDeSecao('Controle (opcional)'),
+                  TextFormField(
+                    key: const Key('campo-codigo'),
+                    controller: _codigo,
+                    // A scanned QR code skips the formatters.
+                    inputFormatters: _limite,
+                    validator: (v) => v!.trim().length > Produto.limiteDeTexto
+                        ? 'Código muito longo'
+                        : null,
+                    textInputAction: TextInputAction.next,
+                    decoration: InputDecoration(
+                      labelText: 'Código de barras ou SKU',
+                      suffixIcon: IconButton(
+                        tooltip: 'Escanear código',
+                        icon: const Icon(Icons.qr_code_scanner),
+                        onPressed: _escanear,
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    key: const Key('campo-minimo'),
+                    controller: _minimo,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: _digitos,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      labelText: 'Estoque mínimo',
+                      helperText: 'Avisamos quando chegar a essa quantidade',
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    key: const Key('campo-custo'),
+                    controller: _custo,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      labelText: 'Custo unitário',
+                      prefixText: r'R$ ',
+                    ),
+                    validator: (v) => v!.trim().isEmpty || lerValor(v) != null
+                        ? null
+                        : 'Valor inválido. Exemplo: 12,50',
+                  ),
+                  const TituloDeSecao('Lote e validade (opcional)'),
+                  TextFormField(
+                    key: const Key('campo-lote'),
+                    controller: _lote,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: _digitos,
+                    decoration: const InputDecoration(labelText: 'Lote'),
+                  ),
+                  const SizedBox(height: 14),
+                  _CampoDeData(
+                    key: const Key('campo-fabricacao'),
+                    rotulo: 'Fabricação',
+                    data: _fabricacao,
+                    aoMudar: (d) => setState(() => _fabricacao = d),
+                  ),
+                  const SizedBox(height: 14),
+                  _CampoDeData(
+                    key: const Key('campo-validade'),
+                    rotulo: 'Validade',
+                    data: _validade,
+                    aoMudar: (d) => setState(() => _validade = d),
+                    validar: () => _fabricacao != null &&
+                            _validade != null &&
+                            _validade!.isBefore(_fabricacao!)
+                        ? 'A validade não pode ser anterior à fabricação'
+                        : null,
+                  ),
+                  const SizedBox(height: 28),
+                  FilledButton(
+                    onPressed: _salvando ? null : _salvar,
+                    child: RotuloOuProgresso(
+                      _editando ? 'Salvar alterações' : 'Cadastrar produto',
+                      ocupado: _salvando,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 14),
-              TextFormField(
-                key: const Key('campo-minimo'),
-                controller: _minimo,
-                keyboardType: TextInputType.number,
-                inputFormatters: _digitos,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Estoque mínimo',
-                  helperText: 'Avisamos quando chegar a essa quantidade',
-                ),
-              ),
-              const SizedBox(height: 14),
-              TextFormField(
-                key: const Key('campo-custo'),
-                controller: _custo,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Custo unitário',
-                  prefixText: r'R$ ',
-                ),
-                validator: (v) => v!.trim().isEmpty || lerValor(v) != null
-                    ? null
-                    : 'Valor inválido. Exemplo: 12,50',
-              ),
-              const TituloDeSecao('Lote e validade (opcional)'),
-              TextFormField(
-                key: const Key('campo-lote'),
-                controller: _lote,
-                keyboardType: TextInputType.number,
-                inputFormatters: _digitos,
-                decoration: const InputDecoration(labelText: 'Lote'),
-              ),
-              const SizedBox(height: 14),
-              _CampoDeData(
-                key: const Key('campo-fabricacao'),
-                rotulo: 'Fabricação',
-                data: _fabricacao,
-                aoMudar: (d) => setState(() => _fabricacao = d),
-              ),
-              const SizedBox(height: 14),
-              _CampoDeData(
-                key: const Key('campo-validade'),
-                rotulo: 'Validade',
-                data: _validade,
-                aoMudar: (d) => setState(() => _validade = d),
-                validar: () => _fabricacao != null &&
-                        _validade != null &&
-                        _validade!.isBefore(_fabricacao!)
-                    ? 'A validade não pode ser anterior à fabricação'
-                    : null,
-              ),
-              const SizedBox(height: 28),
-              FilledButton(
-                onPressed: _salvando ? null : _salvar,
-                child: RotuloOuProgresso(
-                  _editando ? 'Salvar alterações' : 'Cadastrar produto',
-                  ocupado: _salvando,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

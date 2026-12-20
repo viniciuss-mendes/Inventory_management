@@ -2,7 +2,11 @@
 
 [![CI](https://github.com/viniciuss-mendes/Inventory_management/actions/workflows/ci.yml/badge.svg)](https://github.com/viniciuss-mendes/Inventory_management/actions/workflows/ci.yml)
 
-A mobile app built with **Flutter** and **Firebase** for managing a company's stock and its employees, with role-based access control.
+An app built with **Flutter** and **Firebase** for managing a company's stock and its employees, with role-based access control. It also tells what will run out, when, and how much to buy.
+
+**[Try it in the browser](https://viniciuss-mendes.github.io/Inventory_management/)**: the real app with fictional data, no account needed. Switch between an administrator, an employee and someone who is not approved yet.
+
+![Planning on a wide screen: what runs out, the shopping list and its cost](docs/screenshots/planning-wide.png)
 
 > **Status:** working on Android, tested on a Samsung Galaxy S25 FE (Android 17). The iOS project has not been migrated yet. See [known issues](#known-issues).
 
@@ -22,6 +26,12 @@ A mobile app built with **Flutter** and **Firebase** for managing a company's st
 - Alerts for products that are expired, out of stock, expiring within 30 days, or at their minimum level.
 - CSV export through the system share sheet.
 
+**Planning,** from the last 90 days of stock history
+- How long each product will last. Days without stock do not count, and losses are not consumption, so neither distorts the forecast.
+- Shopping list for 15, 30 or 60 days that also restores the minimum level, with its cost and a CSV export.
+- Batches that should expire before they are used, taking the ones that expire first.
+- Stock turnover, money in idle products, losses, entries and exits per week, and ABC classes.
+
 **Accounts and access**
 - Sign in with email and password or with Google, password reset by email, and a session that survives restarts.
 - **Self-registration with approval:** new users confirm their email and start as `Aguardando permissão` (pending). When an administrator approves them, the app opens by itself.
@@ -29,7 +39,7 @@ A mobile app built with **Flutter** and **Firebase** for managing a company's st
   - `Funcionário` (employee): views, adds, edits and moves products.
   - `Administrador` (administrator): also deletes products and manages the team, including other administrators.
 
-The app has a dark interface in Brazilian Portuguese. Contrast, tap targets, screen reader labels and large text are checked by automated tests.
+Wide screens get a side rail and show products next to the list. The app has a dark interface in Brazilian Portuguese. Contrast, tap targets, screen reader labels and large text are checked by automated tests.
 
 ## Tech stack
 
@@ -44,23 +54,26 @@ The app has a dark interface in Brazilian Portuguese. Contrast, tap targets, scr
 
 ## Architecture
 
-Screens never talk to Firebase directly. They depend on small repository interfaces that are provided through an `InheritedWidget` (`Services`). Production wires them to Firebase; tests wire them to in-memory fakes.
+Screens never talk to Firebase directly. They depend on small repository interfaces that are provided through an `InheritedWidget` (`Services`). Production wires them to Firebase; the demo and the tests wire them to in-memory ones. The same contract tests run against both kinds of product repository, so the demo follows the same rules as Firebase.
 
 ```text
 lib/
 ├── main.dart            # Initializes Firebase and starts the app
+├── main_demo.dart       # Starts the demo published on the web
 ├── app.dart             # MaterialApp, theme and language
 ├── theme/               # Dark palette, component themes, look of each product status
-├── models/              # Plain Dart models: Produto, Movimentacao, AppUser, UserRole
+├── models/              # Plain Dart models and the planning calculations
+├── demo/                # Fictional data, in-memory repositories and the bar that switches people
 ├── repositories/        # AuthRepository, UserRepository, ProductRepository (+ Firebase implementations)
 ├── services/            # Services: dependency provider for the widget tree
-├── pages/               # Access gate, sign-in screens, the five tabs, product, scanner and team screens
+├── pages/               # Access gate, sign-in screens, the tabs, product, scanner and team screens
 ├── widgets/             # Reusable UI: list items, empty states, sign-in layout
 └── utils/               # Formatting, parsing and CSV
 test/
 ├── models/ utils/       # Unit tests
 ├── repositories/        # Repository tests against a fake Firestore
-├── pages/               # Widget tests of the user flows and of accessibility
+├── pages/               # Widget tests of the screens and of accessibility
+├── demo/                # Whole journeys through the demo
 └── helpers/             # In-memory fakes and a test app harness
 rules_test/              # Security rules tests against the Firestore emulator
 ```
@@ -102,6 +115,12 @@ flutter pub get
 flutter run
 ```
 
+To run the demo, which does not need Firebase:
+
+```bash
+flutter run -d chrome --target lib/main_demo.dart
+```
+
 To build a debug APK:
 
 ```bash
@@ -123,10 +142,12 @@ npm ci --prefix rules_test
 firebase emulators:exec --only firestore --project demo-inventory "npm test --prefix rules_test"
 ```
 
-[GitHub Actions](.github/workflows/ci.yml) runs all of this on every push to `main` and every pull request, and also builds a debug APK.
+[GitHub Actions](.github/workflows/ci.yml) runs all of this on every push to `main` and every pull request, and also builds a debug APK and the web demo, which is published from `main`.
 
 ## Known issues
 
+- Only the demo runs on the web. The app with Firebase has not been set up for browsers.
+- The forecast assumes that the next weeks will be like the last ones. It does not know about seasons or promotions.
 - Every change to the stock needs an internet connection. Without one, the app shows an error instead of saving it for later, so nothing is recorded twice.
 - Google sign-in, the barcode scanner and the CSV share sheet depend on the device and are not covered by automated tests.
 - Administrators approve people but cannot remove an account from the app. That is done in the Firebase console.
@@ -145,6 +166,7 @@ firebase emulators:exec --only firestore --project demo-inventory "npm test --pr
 - [x] Version and test the Firestore security rules
 - [x] Run the app on a real device
 - [x] Email confirmation and accessibility tests
+- [x] Planning, wide screens and a web demo
 - [ ] Migrate the iOS project
 
 ## Security

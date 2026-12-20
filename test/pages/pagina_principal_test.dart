@@ -131,6 +131,18 @@ void main() {
     expect(exportados.single, contains('Feijão'));
   });
 
+  testWidgets('the plan explains itself before there are any exits',
+      (tester) async {
+    await abrir(tester);
+    await tester.tocar(find.text('Planejamento'));
+
+    expect(find.text('Ainda não há saídas para analisar'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Olá, Ana'), findsOneWidget);
+  });
+
   testWidgets('back returns to the first tab', (tester) async {
     await abrir(tester);
     await tester.tocar(find.text('Conta'));

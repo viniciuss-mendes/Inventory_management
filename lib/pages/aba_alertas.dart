@@ -4,6 +4,7 @@ import '../models/produto.dart';
 import '../theme/app_theme.dart';
 import '../widgets/estados.dart';
 import '../widgets/itens.dart';
+import '../widgets/layout.dart';
 
 /// Everything that needs attention, most urgent first.
 class AbaAlertas extends StatelessWidget {
@@ -30,8 +31,8 @@ class AbaAlertas extends StatelessWidget {
               mensagem: 'Produtos vencidos, perto de vencer ou abaixo do '
                   'estoque mínimo aparecem aqui.',
             )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          : ListaCentralizada(
+              topo: 0,
               children: [
                 for (final MapEntry(key: situacao, value: itens)
                     in grupos.entries) ...[

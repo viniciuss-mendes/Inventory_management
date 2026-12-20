@@ -7,6 +7,7 @@ import '../theme/app_theme.dart';
 import '../widgets/avatar.dart';
 import '../widgets/estados.dart';
 import '../widgets/itens.dart';
+import '../widgets/layout.dart';
 import '../widgets/layout_autenticacao.dart' show RotuloOuProgresso;
 
 /// Shows a user and lets an administrator change their role.
@@ -70,8 +71,8 @@ class _PaginaUserState extends State<PaginaUser> {
             );
           }
           final role = _roleEscolhido ?? user.role;
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          return ListaCentralizada(
+            topo: 8,
             children: [
               Center(child: Avatar(usuario: user, raio: 40)),
               const SizedBox(height: 14),

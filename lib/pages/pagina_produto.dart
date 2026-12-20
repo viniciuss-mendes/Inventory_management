@@ -2,12 +2,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/app_user.dart';
 import '../models/movimentacao.dart';
+import '../models/planejamento.dart';
 import '../models/produto.dart';
 import '../services/services.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatos.dart';
 import '../widgets/estados.dart';
 import '../widgets/itens.dart';
+import '../widgets/layout.dart';
 import 'folha_movimentacao.dart';
 import 'pagina_formulario_produto.dart';
 
@@ -17,10 +19,15 @@ class PaginaProduto extends StatefulWidget {
     super.key,
     required this.produtoId,
     required this.usuario,
+    this.aoExcluir,
   });
 
   final String produtoId;
   final AppUser usuario;
+
+  /// Called after the product is deleted, when these details are shown next to
+  /// a list. Otherwise this is a screen of its own, and closes.
+  final VoidCallback? aoExcluir;
 
   @override
   State<PaginaProduto> createState() => _PaginaProdutoState();
@@ -52,7 +59,11 @@ class _PaginaProdutoState extends State<PaginaProduto> {
       await Services.read(context).products.delete(produto.id!);
       if (!mounted) return;
       mostrarAviso(context, 'Produto excluído');
-      Navigator.pop(context);
+      if (widget.aoExcluir case final aoExcluir?) {
+        aoExcluir();
+      } else {
+        Navigator.pop(context);
+      }
     } on Exception {
       if (mounted) mostrarAviso(context, 'Não foi possível excluir.');
     }
@@ -105,13 +116,22 @@ class _PaginaProdutoState extends State<PaginaProduto> {
                 ),
             ],
           ),
-          body: _conteudo(context, produto),
+          body: StreamBuilder<List<Movimentacao>>(
+            stream: _historico,
+            builder: (context, historico) =>
+                _conteudo(context, produto, historico),
+          ),
         );
       },
     );
   }
 
-  Widget _conteudo(BuildContext context, Produto p) {
+  Widget _conteudo(
+    BuildContext context,
+    Produto p,
+    AsyncSnapshot<List<Movimentacao>> historico,
+  ) {
+    final movimentacoes = historico.data ?? const <Movimentacao>[];
     void movimentar(TipoMovimentacao tipo) => mostrarFolhaDeMovimentacao(
           context,
           produto: p,
@@ -119,8 +139,8 @@ class _PaginaProdutoState extends State<PaginaProduto> {
           tipo: tipo,
         );
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+    return ListaCentralizada(
+      topo: 0,
       children: [
         Text(
           p.nome,
@@ -206,34 +226,67 @@ class _PaginaProdutoState extends State<PaginaProduto> {
             ),
           ),
         ),
+        if (_previsao(p, movimentacoes) case final previsao?) ...[
+          const SizedBox(height: 12),
+          previsao,
+        ],
         const TituloDeSecao('Histórico do produto'),
-        StreamBuilder<List<Movimentacao>>(
-          stream: _historico,
-          builder: (context, snapshot) {
-            final itens = snapshot.data ?? const <Movimentacao>[];
-            if (itens.isEmpty) {
-              return Text(
-                snapshot.hasError
-                    ? 'Não foi possível carregar o histórico.'
-                    : 'Nenhuma movimentação registrada.',
-                style: const TextStyle(color: AppColors.textoSuave),
-              );
-            }
-            return Card(
-              child: Column(
-                children: [
-                  for (final m in itens)
-                    ItemDeMovimentacao(
-                      movimentacao: m,
-                      mostrarProduto: false,
-                      mostrarDia: true,
-                    ),
-                ],
-              ),
-            );
-          },
-        ),
+        if (movimentacoes.isEmpty)
+          Text(
+            historico.hasError
+                ? 'Não foi possível carregar o histórico.'
+                : 'Nenhuma movimentação registrada.',
+            style: const TextStyle(color: AppColors.textoSuave),
+          )
+        else
+          Card(
+            child: Column(
+              children: [
+                for (final m in movimentacoes)
+                  ItemDeMovimentacao(
+                    movimentacao: m,
+                    mostrarProduto: false,
+                    mostrarDia: true,
+                  ),
+              ],
+            ),
+          ),
       ],
+    );
+  }
+
+  /// How long this batch lasts, going by its own history. Null until something
+  /// leaves the stock.
+  Widget? _previsao(Produto p, List<Movimentacao> movimentacoes) {
+    final agora = DateTime.now();
+    final item = Planejamento.calcular(
+      produtos: [p],
+      movimentacoes: movimentacoes,
+      agora: agora,
+    ).itens.single;
+    final diario = item.consumoDiario;
+    final dias = item.diasRestantes;
+    if (diario == null || dias == null) return null;
+    final fim = DateTime(agora.year, agora.month, agora.day + dias);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Column(
+          children: [
+            _Linha('Saída média', '${formatarDecimal(diario)} un. por dia'),
+            _Linha(
+              'Previsão de falta',
+              item.disponivel == 0
+                  ? 'já está em falta'
+                  : dias == 0
+                      ? 'hoje'
+                      : dias > 365
+                          ? 'em mais de um ano'
+                          : 'em ${formatarDias(dias)} (${formatarData(fim)})',
+            ),
+          ],
+        ),
+      ),
     );
   }
 
