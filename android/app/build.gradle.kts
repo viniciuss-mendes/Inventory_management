@@ -31,7 +31,13 @@ android {
         release {
             // Debug keys, so `flutter run --release` works. Use your own to publish.
             signingConfig = signingConfigs.getByName("debug")
+            proguardFiles("proguard-rules.pro")
         }
+    }
+
+    lint {
+        // The check of the plugins crashes on Java 17.
+        checkReleaseBuilds = false
     }
 }
 

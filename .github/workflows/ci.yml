@@ -65,7 +65,7 @@ jobs:
           --project demo-inventory "npm test --prefix rules_test"
 
   android:
-    name: Build debug APK
+    name: Build APK
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -86,7 +86,7 @@ jobs:
         run: cp android/app/google-services.json.example android/app/google-services.json
 
       - name: Build
-        run: flutter build apk --debug
+        run: flutter build apk --split-per-abi
 
   web-demo:
     name: Build web demo

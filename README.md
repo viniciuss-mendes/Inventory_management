@@ -16,7 +16,7 @@ One app for the pantry of a family and the stock of a small business, built with
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/items.webp" width="200" alt="Items with pictures, quantities and expiry status"> | <img src="docs/screenshots/shopping.webp" width="200" alt="Shared shopping list and suggestions"> | <img src="docs/screenshots/people-dark.webp" width="200" alt="People who share a space, in the dark theme"> |
 
-> **Status:** the Android version builds and is covered by tests, but version 3 has only been opened on an emulator, not on a real phone yet. Only the demo runs on the web. See [known issues](#known-issues).
+> **Status:** the Android version builds and is covered by tests, and version 3 opens on a real phone, but its camera, microphone and shared spaces have only been tried on an emulator and in tests. Only the demo runs on the web. See [known issues](#known-issues).
 
 ## Features
 
@@ -143,10 +143,10 @@ flutter run -d chrome --target lib/main_demo.dart
 
 The first line adds the barcode reader for browsers that do not have one.
 
-To build a debug APK:
+To build the APKs, one for each type of processor (about 42 MB each, `arm64-v8a` for almost every phone):
 
 ```bash
-flutter build apk --debug
+flutter build apk --split-per-abi
 ```
 
 ## Tests and quality
@@ -164,7 +164,7 @@ npm ci --prefix rules_test
 firebase emulators:exec --only firestore --project demo-inventory "npm test --prefix rules_test"
 ```
 
-[GitHub Actions](.github/workflows/ci.yml) runs all of this on every push to `main` and every pull request, and also builds a debug APK and the web demo, which is published from `main`.
+[GitHub Actions](.github/workflows/ci.yml) runs all of this on every push to `main` and every pull request, and also builds the APKs and the web demo, which is published from `main`.
 
 ## Known issues
 
