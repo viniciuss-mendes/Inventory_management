@@ -73,7 +73,7 @@ void main() {
       await abrir(tester, products: InMemoryProductRepository());
 
       await tester.tocar(find.text('Cadastrar o primeiro'));
-      expect(find.text('Cadastrar item'), findsOneWidget);
+      expect(find.text('Adicionar itens'), findsOneWidget);
     });
 
     testWidgets('back returns to it from any tab', (tester) async {

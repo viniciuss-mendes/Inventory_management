@@ -5,6 +5,7 @@ import '../models/movimentacao.dart';
 import '../models/produto.dart';
 import '../services/services.dart';
 import '../services/sessao.dart';
+import '../utils/codigo_de_barras.dart';
 import '../utils/csv.dart';
 import '../widgets/estados.dart';
 import '../widgets/layout.dart';
@@ -16,8 +17,9 @@ import 'aba_conta.dart';
 import 'aba_inicio.dart';
 import 'aba_movimentacoes.dart';
 import 'aba_produtos.dart';
+import 'cadastro.dart';
 import 'folha_espacos.dart';
-import 'pagina_formulario_produto.dart';
+import 'pagina_adicionar.dart';
 import 'pagina_produto.dart';
 
 /// The app after sign in: tabs that share one live list of products.
@@ -64,6 +66,9 @@ class _PaginaPrincipalState extends State<PaginaPrincipal> {
   ];
 
   late final Stream<List<Produto>> _estoque;
+
+  /// Latest list, for actions that outlive a build.
+  List<Produto> _produtos = const [];
   final _busca = TextEditingController();
   FiltroProduto _filtro = FiltroProduto.todos;
   _Aba _aba = _Aba.inicio;
@@ -111,15 +116,9 @@ class _PaginaPrincipalState extends State<PaginaPrincipal> {
     _abrir(PaginaProduto(produtoId: produto.id!, sessao: _sessao));
   }
 
-  void _novoProduto(List<Produto> produtos, {String codigo = ''}) {
-    _abrir(
-      PaginaFormularioProduto(
-        sessao: _sessao,
-        codigo: codigo,
-        setores: setoresDe(produtos),
-      ),
-    );
-  }
+  void _adicionar({CodigoLido? lido}) => _abrir(
+        PaginaAdicionar(sessao: _sessao, produtos: _produtos, lido: lido),
+      );
 
   void _verProdutos(FiltroProduto filtro, {String busca = ''}) {
     _filtro = filtro;
@@ -167,20 +166,20 @@ class _PaginaPrincipalState extends State<PaginaPrincipal> {
     }
   }
 
-  Future<void> _escanear(List<Produto> produtos) async {
-    final codigo = await Services.read(context).escanear(context);
-    if (codigo == null || !mounted) return;
-
-    final encontrados = produtos.where((p) => p.codigo == codigo).toList();
-    if (encontrados.length == 1) {
-      _abrirProduto(encontrados.single);
-    } else if (encontrados.isNotEmpty) {
-      // The same barcode on several batches: let the user pick one.
-      _verProdutos(FiltroProduto.todos, busca: codigo);
-    } else {
-      _novoProduto(produtos, codigo: codigo);
-      mostrarAviso(context, 'Código novo. Complete o cadastro.');
-    }
+  Future<void> _escanear() async {
+    final cadastro = Cadastro(sessao: _sessao, produtos: () => _produtos);
+    final lido = await cadastro.escanear(
+      context,
+      aoEncontrar: (itens) {
+        if (itens.length == 1) {
+          _abrirProduto(itens.single);
+        } else {
+          // The same barcode on several batches: let the user pick one.
+          _verProdutos(FiltroProduto.todos, busca: itens.first.codigo);
+        }
+      },
+    );
+    if (lido != null && mounted) _adicionar(lido: lido);
   }
 
   Future<void> _exportar(List<Produto> produtos) async {
@@ -214,7 +213,7 @@ class _PaginaPrincipalState extends State<PaginaPrincipal> {
       child: StreamBuilder<List<Produto>>(
         stream: _estoque,
         builder: (context, snapshot) {
-          final produtos = snapshot.data ?? const <Produto>[];
+          final produtos = _produtos = snapshot.data ?? const [];
           final agora = DateTime.now();
           final alertas = produtos
               .where((p) => p.situacao(agora) != SituacaoProduto.normal)
@@ -304,8 +303,8 @@ class _PaginaPrincipalState extends State<PaginaPrincipal> {
           aoVerAlertas: () => _irPara(_Aba.alertas),
           aoVerHistorico: () => _irPara(_Aba.historico),
           aoVerCompras: () => _irPara(_Aba.compras),
-          aoCriar: () => _novoProduto(produtos),
-          aoEscanear: () => _escanear(produtos),
+          aoCriar: _adicionar,
+          aoEscanear: _escanear,
         ),
       _Aba.produtos => AbaProdutos(
           vocabulario: _sessao.vocabulario,
@@ -315,8 +314,8 @@ class _PaginaPrincipalState extends State<PaginaPrincipal> {
           aoFiltrar: (f) => setState(() => _filtro = f),
           aoAbrir: _abrirProduto,
           aoUsar: _usarUm,
-          aoCriar: () => _novoProduto(produtos),
-          aoEscanear: () => _escanear(produtos),
+          aoCriar: _adicionar,
+          aoEscanear: _escanear,
           selecionado: _selecionado,
           detalhes: _amplo ? _detalhes() : null,
         ),

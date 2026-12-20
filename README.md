@@ -8,11 +8,15 @@ One app for the pantry of a family and the stock of a small business, built with
 
 ![Analyses on a wide screen: money spent, used and wasted, expiry calendar and value by place](docs/screenshots/analyses-wide.webp)
 
-| Home | Items | Shopping | People |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/home.webp" width="200" alt="First tab with floating pictures of what needs attention"> | <img src="docs/screenshots/items.webp" width="200" alt="Items with pictures, quantities and expiry status"> | <img src="docs/screenshots/shopping.webp" width="200" alt="Shared shopping list and suggestions"> | <img src="docs/screenshots/people-dark.webp" width="200" alt="People who share a space, in the dark theme"> |
+| Home | Adding items | A spoken list |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/home.webp" width="200" alt="First tab with floating pictures of what needs attention"> | <img src="docs/screenshots/add.webp" width="200" alt="Common items by section, with scan, speak and photo buttons"> | <img src="docs/screenshots/voice.webp" width="200" alt="One sentence turned into four items to check"> |
 
-> **Status:** the Android version builds and is covered by tests, but version 3 has not been tried on a real phone yet. Only the demo runs on the web. See [known issues](#known-issues).
+| Items | Shopping | People |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/items.webp" width="200" alt="Items with pictures, quantities and expiry status"> | <img src="docs/screenshots/shopping.webp" width="200" alt="Shared shopping list and suggestions"> | <img src="docs/screenshots/people-dark.webp" width="200" alt="People who share a space, in the dark theme"> |
+
+> **Status:** the Android version builds and is covered by tests, but version 3 has only been opened on an emulator, not on a real phone yet. Only the demo runs on the web. See [known issues](#known-issues).
 
 ## Features
 
@@ -21,10 +25,18 @@ One app for the pantry of a family and the stock of a small business, built with
 - One account can have several spaces, each with its own items, people and history.
 - **Shared management:** invite someone by email as a participant or an administrator. The invitation lasts 7 days and only works for whoever confirms that email.
 
+**Adding items without typing**
+- More than 35,000 products sold in Brazil come with the app, with barcode, brand, size and, for most, a real photo. Search works offline, by name or brand.
+- **Scan:** the barcode finds the product and only the quantity is left to choose. Scanning the same thing again adds to what is there. GS1 2D codes also fill in the expiry date and batch.
+- A code that is not in the app is looked up at [Open Food Facts](https://br.openfoodfacts.org). If nobody knows it, choose the product by name or register it with a picture, and the next scan recognizes it.
+- **Speak:** "duas caixas de leite, meio quilo de queijo e uma dúzia de ovos" becomes three items to check before storing.
+- **Photo:** the text on the package is read on the phone and matched with the catalogue.
+- Fruit, vegetables, meat and other things without a barcode are one tap away, by section.
+
 **Items**
 - Pictures suggested from the name, units (un, pack, box, kg, g, L, ml), places, batches, minimum level and expiry date.
 - In, out and count, each with a reason. Every change is recorded with who made it, when and the resulting balance. One tap uses a unit, and it can be undone.
-- Search that ignores accents, filters, barcode and QR code scanner, and CSV export.
+- Search that ignores accents, filters and CSV export.
 
 **Shopping and analyses**
 - A shopping list that everyone in the space sees live. Ticked items go into the stock together.
@@ -45,7 +57,10 @@ Light and dark themes, a side panel on wide screens, and an interface in Brazili
 | App | Flutter 3, Dart 3 |
 | Authentication | Firebase Authentication, `google_sign_in` |
 | Database | Cloud Firestore |
-| Barcode scanner | `mobile_scanner` |
+| Barcode scanner | `mobile_scanner`, with a self-hosted `zxing-wasm` in the browser |
+| Product catalogue | [Open Food Facts](https://world.openfoodfacts.org/data) export and API |
+| Package text | `google_mlkit_text_recognition`, on the device |
+| Speech | `speech_to_text`, with the speech service of the device |
 | Email pages | HTML, CSS and JavaScript, no dependencies |
 | Testing | `flutter_test`, `fake_cloud_firestore`, Firestore emulator |
 | CI | GitHub Actions |
@@ -59,13 +74,15 @@ lib/
 ├── main.dart            # Initializes Firebase and starts the app
 ├── main_demo.dart       # Starts the demo published on the web
 ├── theme/               # Colors of both themes and component styles
-├── models/              # Plain Dart: spaces, items, vocabulary, forecast, analyses, password rules
+├── models/              # Plain Dart: spaces, items, catalogue, spoken lists, forecast, analyses
 ├── repositories/        # Interfaces and their Firebase implementations
-├── services/            # Dependency provider, preferences and the open session
+├── services/            # Dependency provider, speech, package reading and the open session
 ├── demo/                # Fictional data, in-memory repositories and the bar that switches people
-├── pages/               # Access gate, sign-in, tabs, item, people and scanner screens
+├── pages/               # Access gate, sign-in, tabs, adding items, people and scanner
 ├── widgets/             # Floating pictures, navigation, charts, list items
-└── utils/               # Formatting, parsing, CSV and the invitation message
+└── utils/               # Barcodes, formatting, parsing, CSV and the invitation message
+assets/catalogo/         # Products with barcode and common items, as tab-separated text
+tool/                    # Builds the catalogue and the barcode reader of the web demo
 web/acao/                # Pages opened from the confirmation and password emails
 web/convite/             # Page opened from an invitation
 test/                    # Unit, repository contract, screen, accessibility and journey tests
@@ -102,6 +119,14 @@ The Firebase configuration file is **not committed** to this repository, because
 
 For **Google sign-in**, also enable the Google provider in the Firebase console, register the SHA-1 of your signing key in the Android app, and download `google-services.json` again.
 
+### Product catalogue
+
+`assets/catalogo/produtos.tsv` is ready to use. To update it, download the CSV exports of [Open Food Facts](https://world.openfoodfacts.org/data) and its sister projects, and run:
+
+```bash
+dart run tool/gerar_catalogo.dart openfoodfacts.csv.gz openbeautyfacts.csv.gz openproductsfacts.csv.gz
+```
+
 ### Run
 
 ```bash
@@ -112,8 +137,11 @@ flutter run
 To run the demo, which does not need Firebase:
 
 ```bash
+npm ci --prefix tool/leitor_web && npm run build --prefix tool/leitor_web
 flutter run -d chrome --target lib/main_demo.dart
 ```
+
+The first line adds the barcode reader for browsers that do not have one.
 
 To build a debug APK:
 
@@ -146,7 +174,10 @@ firebase emulators:exec --only firestore --project demo-inventory "npm test --pr
 - Version 2 kept a single stock for everyone. Its data stays in Firestore but is closed by the new rules, and is not moved to a space automatically.
 - The forecast assumes that the next weeks will be like the last ones. It does not know about seasons or promotions.
 - Changing the stock needs an internet connection. Without one, the app shows an error instead of saving for later, so nothing is recorded twice. Ticking the shopping list does work offline.
-- Google sign-in, the scanner, the email app and the share sheet depend on the device and are not covered by automated tests.
+- The catalogue is made by volunteers: some names, sizes and photos are missing or wrong, and they can be changed when an item is registered. Shops usually fill this gap with paid registers, such as the ones from [GS1 Brasil](https://www.gs1br.org/) or [Cosmos](https://cosmos.bluesoft.com.br/), whose keys cannot be shipped inside an app.
+- Labels that a shop prints itself, such as the ones from the scale, are only recognized in the space where they were registered.
+- Reading a package suggests up to six products, to choose from. In 27 photos of real packages read by ML Kit, the right one was among them in 22 and came first in 14. It only works on Android: the demo shows examples instead.
+- Google sign-in, the camera, the microphone, the email app and the share sheet depend on the device and are not covered by automated tests.
 - The iOS project dates from 2022 and has not been migrated.
 - Releases are signed with the debug key; configure your own signing before publishing.
 
@@ -165,9 +196,17 @@ firebase emulators:exec --only firestore --project demo-inventory "npm test --pr
 - Never commit `google-services.json`, `GoogleService-Info.plist`, keystores or `.env` files. They are listed in `.gitignore`.
 - Restrict the Firebase API key to this app in the Google Cloud console, and deploy the rules before using the app with real data.
 
+## Privacy
+
+- Pictures of barcodes and packages are read on the device and never sent.
+- A barcode that is not in the app is sent to Open Food Facts, without anything about the person. Product photos are downloaded from there.
+- What is said becomes text in the speech service of the phone or browser, which may process it on its servers. The app does not record audio.
+
 ## License
 
 Released under the [MIT License](LICENSE).
+
+The files in `assets/catalogo` come from [Open Food Facts](https://world.openfoodfacts.org), Open Beauty Facts and Open Products Facts, and are under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). The product photos, which are not in this repository, are under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 
 The pictures of the items were rendered for this project from its own models and from [Poly Haven](https://polyhaven.com) ones (CC0). The fonts are [Red Hat Display and Text](https://github.com/RedHatOfficial/RedHatFont), under the [SIL Open Font License](assets/fonts/OFL.txt).
 

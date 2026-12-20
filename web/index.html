@@ -6,15 +6,17 @@
 
   <!--
     The web build is a demo with data in memory. This policy makes the browser
-    block every request to other sites, Firebase and Google sign-in included.
+    block requests to other sites, Firebase and Google sign-in included. Only
+    Open Food Facts gets through: it knows the barcodes and has the photos.
   -->
   <meta http-equiv="Content-Security-Policy" content="
     default-src 'self';
     script-src 'self' 'wasm-unsafe-eval';
     style-src 'self' 'unsafe-inline';
-    img-src 'self' data: blob:;
+    img-src 'self' data: blob: https://*.openfoodfacts.org https://*.openbeautyfacts.org https://*.openproductsfacts.org;
+    media-src 'self' blob: mediastream:;
     font-src 'self';
-    connect-src 'self' blob:;
+    connect-src 'self' blob: https://*.openfoodfacts.org https://*.openbeautyfacts.org https://*.openproductsfacts.org;
     worker-src 'self' blob:">
 
   <title>Prateleira: casa e negócio em ordem</title>

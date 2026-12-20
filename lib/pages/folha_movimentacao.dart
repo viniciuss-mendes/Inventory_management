@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/movimentacao.dart';
@@ -6,6 +5,7 @@ import '../models/produto.dart';
 import '../services/sessao.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatos.dart';
+import '../widgets/campos.dart';
 import '../widgets/estados.dart';
 import '../widgets/layout_autenticacao.dart' show RotuloOuProgresso;
 
@@ -77,12 +77,6 @@ class _FolhaMovimentacaoState extends State<_FolhaMovimentacao> {
     super.dispose();
   }
 
-  void _somar(int passo) {
-    final novo = (_informado ?? 0) + passo;
-    if (novo < 0) return;
-    setState(() => _quantidade.text = '$novo');
-  }
-
   Future<void> _confirmar() async {
     if (_salvando || _saldo == null) return;
     setState(() {
@@ -143,43 +137,12 @@ class _FolhaMovimentacaoState extends State<_FolhaMovimentacao> {
           ),
           Text(widget.produto.nome, style: context.textoSuave),
           const SizedBox(height: 20),
-          Row(
-            spacing: 12,
-            children: [
-              IconButton.filledTonal(
-                tooltip: 'Diminuir',
-                onPressed: () => _somar(-1),
-                icon: const Icon(Icons.remove),
-              ),
-              Expanded(
-                child: TextField(
-                  key: const Key('campo-movimentacao'),
-                  controller: _quantidade,
-                  textAlign: TextAlign.center,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(9),
-                  ],
-                  onChanged: (_) => setState(() {}),
-                  style: const TextStyle(
-                    fontFamily: fonteDeTitulo,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: contagem ? 'Quantidade contada' : 'Quantidade',
-                    errorText:
-                        excedeu ? 'Só há ${widget.produto.quantidade}' : null,
-                  ),
-                ),
-              ),
-              IconButton.filledTonal(
-                tooltip: 'Aumentar',
-                onPressed: () => _somar(1),
-                icon: const Icon(Icons.add),
-              ),
-            ],
+          CampoDeQuantidade(
+            campo: const Key('campo-movimentacao'),
+            controller: _quantidade,
+            rotulo: contagem ? 'Quantidade contada' : 'Quantidade',
+            erro: excedeu ? 'Só há ${widget.produto.quantidade}' : null,
+            aoMudar: () => setState(() {}),
           ),
           const SizedBox(height: 20),
           Text('Motivo', style: context.textoSuave),

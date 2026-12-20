@@ -7,10 +7,13 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/espaco.dart';
 import '../pages/pagina_scanner.dart';
 import '../repositories/auth_repository.dart';
+import '../repositories/catalogo_repository.dart';
 import '../repositories/espaco_repository.dart';
 import '../repositories/lista_repository.dart';
 import '../repositories/product_repository.dart';
 import '../repositories/user_repository.dart';
+import 'leitor_de_foto.dart';
+import 'ouvinte.dart';
 import 'preferencias.dart';
 
 /// Hands a text file to the system share sheet.
@@ -43,9 +46,12 @@ class Services extends InheritedWidget {
     required this.estoqueDe,
     required this.listaDe,
     required this.preferencias,
+    required this.catalogo,
+    this.ouvinte,
     this.compartilhar = _compartilharCsv,
     this.enviar = _enviarMensagem,
-    this.escanear = _abrirScanner,
+    this.escanear = abrirScanner,
+    this.lerFoto = fotografarEmbalagem,
     required super.child,
   });
 
@@ -65,6 +71,8 @@ class Services extends InheritedWidget {
       ),
       listaDe: (espaco) => FirestoreListaRepository(espaco.id),
       preferencias: preferencias,
+      catalogo: CatalogoRepository(),
+      ouvinte: OuvinteDoAparelho(),
       child: child,
     );
   }
@@ -77,11 +85,18 @@ class Services extends InheritedWidget {
   final ProductRepository Function(Espaco espaco) estoqueDe;
   final ListaRepository Function(Espaco espaco) listaDe;
   final Preferencias preferencias;
+
+  /// Products that come registered with the app.
+  final CatalogoRepository catalogo;
+
+  /// Null where speech is not available.
+  final Ouvinte? ouvinte;
   final CompartilharArquivo compartilhar;
   final EnviarMensagem enviar;
   final LerCodigo escanear;
+  final LerFoto lerFoto;
 
-  static Future<String?> _abrirScanner(BuildContext context) =>
+  static Future<String?> abrirScanner(BuildContext context) =>
       Navigator.push<String>(
         context,
         MaterialPageRoute(builder: (_) => const PaginaScanner()),

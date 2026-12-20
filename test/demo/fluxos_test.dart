@@ -6,6 +6,7 @@ import 'package:inventory_management/pages/pagina_produto.dart';
 import 'package:inventory_management/widgets/foto.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../helpers/fakes.dart';
 import '../helpers/test_app.dart';
 
 /// Whole journeys through the app that is published on the web.
@@ -20,6 +21,7 @@ void main() {
     prepararTela(tester, tela);
     await tester.pumpWidget(
       DemoApp(
+        catalogo: catalogoDeTeste(),
         compartilhar: (nome, conteudo) async =>
             exportados.add((nome, conteudo)),
       ),
@@ -184,8 +186,34 @@ void main() {
     await tester.tocar(find.text('Início'));
     await tester.tocar(find.text('Escanear'));
     await tester.tocar(find.text('Código desconhecido'));
+    expect(find.text('Este código é novo por aqui'), findsOneWidget);
+    await tester.tocar(find.text('Cadastrar do zero'));
     expect(find.text('Cadastrar item'), findsOneWidget);
     expect(find.text('200000009999'), findsOneWidget);
+  });
+
+  testWidgets('a label from the catalogue only asks for the quantity',
+      (tester) async {
+    await abrir(tester);
+    await tester.tocar(find.text('Escanear'));
+    await tester.tocar(find.text('Leite condensado 395 g'));
+    await tester.tocar(find.byTooltip('Aumentar'));
+    await tester.tocar(find.text('Guardar'));
+
+    await tester.tocar(find.text('Itens'));
+    await tester.preencher({'campo-busca': '7891000100103'});
+    expect(find.text('Leite Condensado Moça 395 g'), findsOneWidget);
+    expect(find.text('2 un', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('an example picture finds the product', (tester) async {
+    await abrir(tester);
+    await tester.tocar(find.text('Novo item'));
+    await tester.tocar(find.text('Foto'));
+    await tester.tocar(find.text('Pacote de wafer'));
+    expect(find.text('Parece ser'), findsOneWidget);
+    await tester.tocar(find.text('Wafer Chocolate'));
+    expect(find.text('7891962036984'), findsOneWidget);
   });
 
   testWidgets('suggestions are exported for the chosen period', (tester) async {

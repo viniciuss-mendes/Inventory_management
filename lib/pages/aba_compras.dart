@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../models/catalogo.dart';
 import '../models/item_da_lista.dart';
 import '../models/movimentacao.dart';
 import '../models/planejamento.dart';
@@ -107,7 +108,8 @@ class _AbaComprasState extends State<AbaCompras> {
           await _sessao.estoque.add(
             Produto(
               nome: item.nome,
-              setor: _sessao.vocabulario.setores.first,
+              setor: Catalogo.secaoDe(Catalogo.sugerir(item.nome))
+                  .lugar(_sessao.espaco.tipo),
               quantidade: item.quantidade,
             ),
             autor: _sessao.usuario,

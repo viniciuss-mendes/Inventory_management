@@ -6,6 +6,8 @@ import 'package:share_plus/share_plus.dart';
 import '../app.dart';
 import '../models/app_user.dart';
 import '../repositories/auth_repository.dart';
+import '../repositories/catalogo_repository.dart';
+import '../services/ouvinte.dart';
 import '../services/preferencias.dart';
 import '../services/services.dart';
 import '../theme/app_theme.dart';
@@ -17,8 +19,15 @@ import 'repositorios_em_memoria.dart';
 /// The real app on top of fictional data in memory. A bar at the top switches
 /// between people with different access and starts over.
 class DemoApp extends StatefulWidget {
-  const DemoApp({super.key, this.compartilhar = _baixar});
+  const DemoApp({
+    super.key,
+    required this.catalogo,
+    this.ouvinte,
+    this.compartilhar = _baixar,
+  });
 
+  final CatalogoRepository catalogo;
+  final Ouvinte? ouvinte;
   final CompartilharArquivo compartilhar;
 
   /// In the browser, saving a file downloads it.
@@ -120,7 +129,10 @@ class _DemoAppState extends State<DemoApp> {
       preferencias: _preferencias,
       enviar: _mostrarConvite,
       compartilhar: widget.compartilhar,
+      catalogo: widget.catalogo,
+      ouvinte: widget.ouvinte,
       escanear: escolherCodigoDemo,
+      lerFoto: escolherFotoDemo,
       child: InventoryApp(
         navigatorKey: _navegador,
         builder: (context, child) => Column(
@@ -218,7 +230,7 @@ class _BarraDaDemoState extends State<_BarraDaDemo> {
                       ),
                     ),
                     const Text(
-                      'Dados fictícios: nada sai do seu navegador.',
+                      'Dados fictícios, guardados só nesta aba.',
                       style: TextStyle(color: Cores.sobreVitrineSuave),
                     ),
                   ],
