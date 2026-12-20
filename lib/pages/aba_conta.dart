@@ -6,6 +6,7 @@ import '../services/services.dart';
 import '../theme/app_theme.dart';
 import '../widgets/avatar.dart';
 import '../widgets/estados.dart';
+import '../widgets/layout.dart';
 
 /// Profile, team, export and sign out.
 class AbaConta extends StatelessWidget {
@@ -48,8 +49,8 @@ class AbaConta extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Conta')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      body: ListaCentralizada(
+        topo: 4,
         children: [
           Card(
             child: Padding(

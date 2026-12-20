@@ -65,9 +65,13 @@ class ItemDeProduto extends StatelessWidget {
     super.key,
     required this.produto,
     required this.aoTocar,
+    this.selecionado = false,
   });
 
   final Produto produto;
+
+  /// Whether its details are open next to the list.
+  final bool selecionado;
   final VoidCallback aoTocar;
 
   @override
@@ -80,6 +84,12 @@ class ItemDeProduto extends StatelessWidget {
     ].join(' · ');
 
     return Card(
+      shape: selecionado
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: const BorderSide(color: AppColors.destaque, width: 2),
+            )
+          : null,
       child: InkWell(
         onTap: aoTocar,
         child: Padding(

@@ -54,6 +54,15 @@ void main() {
       motivo: 'Devolução de cliente',
       autor: ana,
     );
+    for (var i = 0; i < 4; i++) {
+      await produtos.move(
+        produtoId: 'p0',
+        tipo: TipoMovimentacao.saida,
+        quantidade: 2,
+        motivo: i == 0 ? 'Vencimento' : 'Venda',
+        autor: ana,
+      );
+    }
     return produtos;
   }
 
@@ -65,6 +74,7 @@ void main() {
     'team': PaginaFuncionarios(usuario: anaAdmin),
     for (final aba in ['Início', 'Produtos', 'Histórico', 'Alertas', 'Conta'])
       'tab $aba': PaginaPrincipal(usuario: anaAdmin),
+    'tab Planejamento': PaginaPrincipal(usuario: anaAdmin),
   };
 
   Future<void> abrir(WidgetTester tester, String nome, Widget? tela) async {

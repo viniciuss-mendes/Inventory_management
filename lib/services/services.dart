@@ -1,8 +1,9 @@
 import 'dart:convert';
 
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../pages/pagina_scanner.dart';
 import '../repositories/auth_repository.dart';
 import '../repositories/product_repository.dart';
 import '../repositories/user_repository.dart';
@@ -13,10 +14,13 @@ typedef CompartilharArquivo = Future<void> Function(
   String conteudo,
 );
 
+/// Reads a barcode or QR code. Completes with null when the user gives up.
+typedef LerCodigo = Future<String?> Function(BuildContext context);
+
 /// Makes the repositories available to every screen.
 ///
-/// Production code uses [Services.firebase]. Tests build [Services] directly
-/// with in-memory fakes, so no screen needs to know about Firebase.
+/// Production code uses [Services.firebase]. The demo and the tests build
+/// [Services] with in-memory data and no camera, so no screen needs to know about Firebase.
 class Services extends InheritedWidget {
   const Services({
     super.key,
@@ -24,6 +28,7 @@ class Services extends InheritedWidget {
     required this.users,
     required this.products,
     this.compartilhar = _compartilharCsv,
+    this.escanear = _abrirScanner,
     required super.child,
   });
 
@@ -41,6 +46,13 @@ class Services extends InheritedWidget {
   final UserRepository users;
   final ProductRepository products;
   final CompartilharArquivo compartilhar;
+  final LerCodigo escanear;
+
+  static Future<String?> _abrirScanner(BuildContext context) =>
+      Navigator.push<String>(
+        context,
+        MaterialPageRoute(builder: (_) => const PaginaScanner()),
+      );
 
   static Future<void> _compartilharCsv(String nome, String conteudo) async {
     final arquivo = XFile.fromData(utf8.encode(conteudo), mimeType: 'text/csv');

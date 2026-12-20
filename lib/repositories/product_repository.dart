@@ -99,7 +99,7 @@ class FirestoreProductRepository implements ProductRepository {
             tipo: TipoMovimentacao.ajuste,
             variacao: produto.quantidade,
             saldo: produto.quantidade,
-            motivo: 'Estoque inicial',
+            motivo: Movimentacao.motivoInicial,
             autor: autor,
           ),
         );

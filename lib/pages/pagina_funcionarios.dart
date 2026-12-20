@@ -7,6 +7,7 @@ import '../theme/app_theme.dart';
 import '../widgets/avatar.dart';
 import '../widgets/estados.dart';
 import '../widgets/itens.dart';
+import '../widgets/layout.dart';
 import 'pagina_user.dart';
 
 /// The team, with the people waiting for approval first.
@@ -44,8 +45,8 @@ class _PaginaFuncionariosState extends State<PaginaFuncionarios> {
                   'aprovar.',
             );
           }
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          return ListaCentralizada(
+            topo: 0,
             children: [
               ..._grupo('Aguardando aprovação', UserRole.pending, usuarios),
               ..._grupo('Funcionários', UserRole.employee, usuarios),
