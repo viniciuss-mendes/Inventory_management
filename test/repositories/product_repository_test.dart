@@ -29,6 +29,8 @@ void main() {
 
   Future<Produto> cadastrar() async {
     await repository.add(arroz, autor: ana);
+    // The fake does not wait for the writes of a transaction.
+    await pumpEventQueue();
     return (await repository.watchAll().first).single;
   }
 
@@ -64,7 +66,6 @@ void main() {
       motivo: 'Venda',
       autor: ana,
     );
-    // The fake does not wait for the writes of a transaction.
     await pumpEventQueue();
 
     expect((await repository.watchById(produto.id!).first)?.quantidade, 25);
@@ -93,6 +94,19 @@ void main() {
     expect(await repository.watchMovements().first, hasLength(1));
   });
 
+  test('moving a deleted product is reported', () async {
+    await expectLater(
+      repository.move(
+        produtoId: 'missing',
+        tipo: TipoMovimentacao.entrada,
+        quantidade: 1,
+        motivo: 'Compra',
+        autor: ana,
+      ),
+      throwsA(isA<ProdutoInexistenteException>()),
+    );
+  });
+
   test('update clears removed fields and leaves the quantity alone', () async {
     final produto = await cadastrar();
 
@@ -104,6 +118,7 @@ void main() {
         setor: 'Grãos',
       ),
     );
+    await pumpEventQueue();
 
     final salvo = await repository.watchById(produto.id!).first;
     expect(salvo?.nome, 'Arroz integral');
@@ -116,6 +131,7 @@ void main() {
     final produto = await cadastrar();
 
     await repository.delete(produto.id!);
+    await pumpEventQueue();
 
     expect(await repository.watchAll().first, isEmpty);
     expect(await repository.watchMovements().first, hasLength(1));

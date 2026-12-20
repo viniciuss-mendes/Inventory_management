@@ -15,7 +15,7 @@ class EstadoVazio extends StatelessWidget {
   const EstadoVazio.erro({super.key})
       : icone = Icons.cloud_off,
         titulo = 'Não foi possível carregar',
-        mensagem = 'Verifique sua conexão e abra a tela de novo.',
+        mensagem = 'Verifique sua conexão. Se continuar, feche e abra o app.',
         acao = null;
 
   final IconData icone;

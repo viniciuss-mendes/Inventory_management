@@ -1,6 +1,8 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/app_user.dart';
+import '../models/produto.dart';
 import '../models/user_role.dart';
 import '../repositories/auth_repository.dart';
 import '../services/services.dart';
@@ -81,6 +83,9 @@ class _PaginaRegistroState extends State<PaginaRegistro> {
               TextFormField(
                 key: const Key('campo-nome'),
                 controller: _nome,
+                inputFormatters: [
+                  LengthLimitingTextInputFormatter(Produto.limiteDeTexto),
+                ],
                 textCapitalization: TextCapitalization.words,
                 autofillHints: const [AutofillHints.name],
                 textInputAction: TextInputAction.next,

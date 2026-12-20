@@ -42,13 +42,21 @@ class AuthException implements Exception {
 
 /// The signed-in account, before its profile is loaded.
 class AuthUser {
-  const AuthUser({required this.id, required this.email, this.name = ''});
+  const AuthUser({
+    required this.id,
+    required this.email,
+    this.name = '',
+    this.verified = false,
+  });
 
   final String id;
   final String email;
 
   /// Name given by the provider (Google). Empty for email accounts.
   final String name;
+
+  /// Whether the user proved to own [email]. Google accounts always have.
+  final bool verified;
 }
 
 abstract class AuthRepository {
@@ -61,8 +69,15 @@ abstract class AuthRepository {
   /// Signs in with a Google account, creating the account on first use.
   Future<void> signInWithGoogle();
 
-  /// Creates an account, signs in and returns the id of the new user.
+  /// Creates an account, signs in, emails a link to confirm the address and
+  /// returns the id of the new user.
   Future<String> register({required String email, required String password});
+
+  /// Emails the link that confirms the address of the signed-in user.
+  Future<void> sendEmailVerification();
+
+  /// Asks the server whether the signed-in user has opened that link.
+  Future<bool> checkEmailVerified();
 
   /// Emails a link to choose a new password.
   ///
@@ -77,6 +92,9 @@ class FirebaseAuthRepository implements AuthRepository {
       : _auth = auth ?? FirebaseAuth.instance,
         _google = google ?? GoogleSignIn.instance;
 
+  /// Language of the emails that Firebase sends.
+  static const _idioma = 'pt-BR';
+
   final FirebaseAuth _auth;
   final GoogleSignIn _google;
   Future<void>? _googleReady;
@@ -90,6 +108,7 @@ class FirebaseAuthRepository implements AuthRepository {
                   id: user.uid,
                   email: user.email ?? '',
                   name: user.displayName ?? '',
+                  verified: user.emailVerified,
                 ),
         );
   }
@@ -123,13 +142,39 @@ class FirebaseAuthRepository implements AuthRepository {
         email: email,
         password: password,
       );
+      try {
+        await sendEmailVerification();
+      } on AuthException {
+        // The account exists. The next screen can send the link again.
+      }
       return credential.user!.uid;
+    });
+  }
+
+  @override
+  Future<void> sendEmailVerification() {
+    return _guard(() async {
+      await _auth.setLanguageCode(_idioma);
+      await _auth.currentUser?.sendEmailVerification();
+    });
+  }
+
+  @override
+  Future<bool> checkEmailVerified() {
+    return _guard(() async {
+      await _auth.currentUser?.reload();
+      final user = _auth.currentUser;
+      if (user == null || !user.emailVerified) return false;
+      // The security rules read this from the token, so get a fresh one.
+      await user.getIdToken(true);
+      return true;
     });
   }
 
   @override
   Future<void> sendPasswordReset(String email) {
     return _guard(() async {
+      await _auth.setLanguageCode(_idioma);
       try {
         await _auth.sendPasswordResetEmail(email: email);
       } on FirebaseAuthException catch (e) {

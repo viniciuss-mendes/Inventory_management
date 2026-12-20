@@ -46,6 +46,9 @@ class Produto {
   /// How far ahead an expiry date starts to be flagged.
   static const diasDeAviso = 30;
 
+  /// Longest name, sector or code that the Firestore rules accept.
+  static const limiteDeTexto = 200;
+
   final String? id;
   final String nome;
   final int quantidade;
@@ -97,8 +100,9 @@ class Produto {
       !validade!.isBefore(fabricacao!);
 
   SituacaoProduto situacao(DateTime now) {
-    if (isExpired(now)) return SituacaoProduto.vencido;
+    // Without units, there is nothing left to expire.
     if (semEstoque) return SituacaoProduto.semEstoque;
+    if (isExpired(now)) return SituacaoProduto.vencido;
     if (isExpiringSoon(now)) return SituacaoProduto.vencendo;
     if (estoqueBaixo) return SituacaoProduto.baixo;
     return SituacaoProduto.normal;

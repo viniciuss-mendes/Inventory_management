@@ -44,6 +44,10 @@ class _PaginaFormularioProdutoState extends State<PaginaFormularioProduto> {
     LengthLimitingTextInputFormatter(9),
   ];
 
+  static final _limite = [
+    LengthLimitingTextInputFormatter(Produto.limiteDeTexto),
+  ];
+
   final _formKey = GlobalKey<FormState>();
   late final _nome = TextEditingController(text: _original?.nome);
   late final _setor = TextEditingController(text: _original?.setor);
@@ -123,7 +127,7 @@ class _PaginaFormularioProdutoState extends State<PaginaFormularioProduto> {
       Navigator.pop(context);
     } on Exception {
       if (!mounted) return;
-      mostrarAviso(context, 'Não foi possível salvar. Tente novamente.');
+      mostrarAviso(context, 'Não foi possível salvar. Verifique sua conexão.');
       setState(() => _salvando = false);
     }
   }
@@ -147,6 +151,7 @@ class _PaginaFormularioProdutoState extends State<PaginaFormularioProduto> {
               TextFormField(
                 key: const Key('campo-nome'),
                 controller: _nome,
+                inputFormatters: _limite,
                 textCapitalization: TextCapitalization.sentences,
                 textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(labelText: 'Nome *'),
@@ -156,6 +161,7 @@ class _PaginaFormularioProdutoState extends State<PaginaFormularioProduto> {
               TextFormField(
                 key: const Key('campo-setor'),
                 controller: _setor,
+                inputFormatters: _limite,
                 textCapitalization: TextCapitalization.sentences,
                 textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(labelText: 'Setor *'),
@@ -193,6 +199,11 @@ class _PaginaFormularioProdutoState extends State<PaginaFormularioProduto> {
               TextFormField(
                 key: const Key('campo-codigo'),
                 controller: _codigo,
+                // A scanned QR code skips the formatters.
+                inputFormatters: _limite,
+                validator: (v) => v!.trim().length > Produto.limiteDeTexto
+                    ? 'Código muito longo'
+                    : null,
                 textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
                   labelText: 'Código de barras ou SKU',
