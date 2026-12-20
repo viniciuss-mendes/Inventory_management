@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/movimentacao.dart';
 import '../models/produto.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatos.dart';
+import 'foto.dart';
 
 /// Section heading with an optional action on the right.
 class TituloDeSecao extends StatelessWidget {
@@ -16,15 +19,23 @@ class TituloDeSecao extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 24, bottom: 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(texto, style: Theme.of(context).textTheme.titleMedium),
-          ),
-          if (acao case final acao?)
-            TextButton(onPressed: aoTocar, child: Text(acao)),
-        ],
+      padding: const EdgeInsets.only(top: 20, bottom: 4),
+      child: ConstrainedBox(
+        // As tall as the ones with an action, so columns line up.
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child:
+                    Text(texto, style: Theme.of(context).textTheme.titleMedium),
+              ),
+            ),
+            if (acao case final acao?)
+              TextButton(onPressed: aoTocar, child: Text(acao)),
+          ],
+        ),
       ),
     );
   }
@@ -38,20 +49,25 @@ class ChipDeSituacao extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cor = situacao.cor(context.cores);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: situacao.cor.withValues(alpha: 0.14),
+        color: cor.withValues(alpha: 0.13),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(situacao.icone, size: 14, color: situacao.cor),
-          const SizedBox(width: 4),
-          Text(
-            situacao.label,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+          Icon(situacao.icone, size: 14, color: cor),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              situacao.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),
@@ -59,43 +75,190 @@ class ChipDeSituacao extends StatelessWidget {
   }
 }
 
-/// A product in a list: name, sector, status and quantity.
+/// Where an item is, its batch and when it expires.
+String detalhesDoProduto(Produto produto) => [
+      if (produto.setor.isNotEmpty) produto.setor,
+      if (produto.lote != null) 'Lote ${produto.lote}',
+      if (produto.validade != null) 'Val. ${formatarData(produto.validade!)}',
+    ].join(' · ');
+
+/// A quantity with its unit, the number standing out.
+class QuantidadeDoProduto extends StatelessWidget {
+  const QuantidadeDoProduto(this.produto, {super.key, this.tamanho = 22});
+
+  final Produto produto;
+  final double tamanho;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: formatarNumero(produto.quantidade),
+            style: TextStyle(
+              fontFamily: fonteDeTitulo,
+              fontSize: tamanho,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          TextSpan(
+            text: ' ${produto.unidade.sigla}',
+            style: TextStyle(
+              fontSize: 12 + tamanho * 0.06,
+              color: context.cores.textoSuave,
+            ),
+          ),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+}
+
+/// An item as it stands on the shelf: its picture, how much there is, and a
+/// button to take one.
+class CartaoDeProduto extends StatelessWidget {
+  const CartaoDeProduto({
+    super.key,
+    required this.produto,
+    required this.aoTocar,
+    this.aoUsar,
+    this.rotuloDeUso = '',
+    this.selecionado = false,
+  });
+
+  final Produto produto;
+  final VoidCallback aoTocar;
+
+  /// Takes one unit. Null when there is nothing to take.
+  final VoidCallback? aoUsar;
+  final String rotuloDeUso;
+
+  /// Whether its details are open next to the list.
+  final bool selecionado;
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = context.cores;
+    final situacao = produto.situacao(DateTime.now());
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(26),
+        side: BorderSide(
+          color: selecionado ? cores.destaque : Colors.transparent,
+          width: 2,
+        ),
+      ),
+      child: InkWell(
+        onTap: aoTocar,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, limites) => Stack(
+                    children: [
+                      // Leaves room for the status in the corner.
+                      Align(
+                        alignment: Alignment.bottomCenter,
+                        child: Opacity(
+                          opacity: produto.semEstoque ? 0.35 : 1,
+                          child: Foto.de(
+                            produto,
+                            tamanho: math.max(
+                              0,
+                              limites.biggest.shortestSide -
+                                  (situacao == SituacaoProduto.normal ? 6 : 20),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (situacao != SituacaoProduto.normal)
+                        Align(
+                          alignment: Alignment.topLeft,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: cores.superficie,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: ChipDeSituacao(situacao),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                produto.nome,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 15,
+                  height: 1.2,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                [
+                  produto.setor,
+                  if (produto.validade != null)
+                    'val. ${formatarDiaEMes(produto.validade!)}',
+                ].join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.textoSuave.copyWith(fontSize: 12.5),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(child: QuantidadeDoProduto(produto, tamanho: 24)),
+                  if (aoUsar case final aoUsar?)
+                    IconButton.filledTonal(
+                      tooltip: '$rotuloDeUso 1 de ${produto.nome}',
+                      onPressed: aoUsar,
+                      icon: const Icon(Icons.remove),
+                    )
+                  else
+                    const SizedBox(height: 48),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// An item in a list: picture, name, status and quantity.
 class ItemDeProduto extends StatelessWidget {
   const ItemDeProduto({
     super.key,
     required this.produto,
     required this.aoTocar,
-    this.selecionado = false,
   });
 
   final Produto produto;
-
-  /// Whether its details are open next to the list.
-  final bool selecionado;
   final VoidCallback aoTocar;
 
   @override
   Widget build(BuildContext context) {
     final situacao = produto.situacao(DateTime.now());
-    final detalhes = [
-      produto.setor,
-      if (produto.lote != null) 'Lote ${produto.lote}',
-      if (produto.validade != null) 'Val. ${formatarData(produto.validade!)}',
-    ].join(' · ');
-
     return Card(
-      shape: selecionado
-          ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: AppColors.destaque, width: 2),
-            )
-          : null,
       child: InkWell(
         onTap: aoTocar,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.fromLTRB(12, 12, 16, 12),
           child: Row(
             children: [
+              Foto.de(produto, tamanho: 60),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -109,14 +272,8 @@ class ItemDeProduto extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      detalhes,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textoSuave,
-                      ),
-                    ),
+                    const SizedBox(height: 2),
+                    Text(detalhesDoProduto(produto), style: context.textoSuave),
                     if (situacao != SituacaoProduto.normal) ...[
                       const SizedBox(height: 8),
                       ChipDeSituacao(situacao),
@@ -125,22 +282,7 @@ class ItemDeProduto extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    formatarNumero(produto.quantidade),
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const Text(
-                    'un.',
-                    style: TextStyle(fontSize: 12, color: AppColors.textoSuave),
-                  ),
-                ],
-              ),
+              QuantidadeDoProduto(produto),
             ],
           ),
         ),
@@ -164,14 +306,12 @@ class ItemDeMovimentacao extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cores = context.cores;
     final m = movimentacao;
     final (icone, cor) = switch (m.tipo) {
-      TipoMovimentacao.entrada => (Icons.south_west, AppColors.positivo),
-      TipoMovimentacao.saida => (Icons.north_east, AppColors.critico),
-      TipoMovimentacao.ajuste => (
-          Icons.fact_check_outlined,
-          AppColors.destaque,
-        ),
+      TipoMovimentacao.entrada => (Icons.south_west, cores.positivo),
+      TipoMovimentacao.saida => (Icons.north_east, cores.alerta),
+      TipoMovimentacao.ajuste => (Icons.fact_check_outlined, cores.textoSuave),
     };
     final sinal = m.quantidade > 0 ? '+' : '';
     final hora = formatarHora(m.data);
@@ -181,11 +321,11 @@ class ItemDeMovimentacao extends StatelessWidget {
     // Not a ListTile: its fixed height cuts the numbers off with large text.
     return MergeSemantics(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Row(
           children: [
             CircleAvatar(
-              backgroundColor: cor.withValues(alpha: 0.14),
+              backgroundColor: cor.withValues(alpha: 0.13),
               child: Icon(
                 icone,
                 color: cor,
@@ -193,7 +333,7 @@ class ItemDeMovimentacao extends StatelessWidget {
                 semanticLabel: m.tipo.label,
               ),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -202,7 +342,10 @@ class ItemDeMovimentacao extends StatelessWidget {
                     mostrarProduto ? m.produtoNome : m.motivo,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyLarge,
+                    style: const TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                   Text(
                     [
@@ -212,10 +355,7 @@ class ItemDeMovimentacao extends StatelessWidget {
                     ].where((t) => t.isNotEmpty).join(' · '),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textoSuave,
-                    ),
+                    style: context.textoSuave,
                   ),
                 ],
               ),
@@ -229,14 +369,12 @@ class ItemDeMovimentacao extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
+                    fontFeatures: numerosAlinhados,
                   ),
                 ),
                 Text(
                   'saldo ${formatarNumero(m.saldo)}',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textoSuave,
-                  ),
+                  style: context.textoSuave.copyWith(fontSize: 12),
                 ),
               ],
             ),

@@ -1,10 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../models/app_user.dart';
 import '../models/movimentacao.dart';
 import '../models/produto.dart';
-import '../services/services.dart';
+import '../services/sessao.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatos.dart';
 import '../widgets/estados.dart';
@@ -14,7 +13,7 @@ import '../widgets/layout_autenticacao.dart' show RotuloOuProgresso;
 Future<void> mostrarFolhaDeMovimentacao(
   BuildContext context, {
   required Produto produto,
-  required AppUser usuario,
+  required Sessao sessao,
   required TipoMovimentacao tipo,
 }) {
   return showModalBottomSheet<void>(
@@ -22,19 +21,19 @@ Future<void> mostrarFolhaDeMovimentacao(
     isScrollControlled: true,
     useSafeArea: true,
     builder: (_) =>
-        _FolhaMovimentacao(produto: produto, usuario: usuario, tipo: tipo),
+        _FolhaMovimentacao(produto: produto, sessao: sessao, tipo: tipo),
   );
 }
 
 class _FolhaMovimentacao extends StatefulWidget {
   const _FolhaMovimentacao({
     required this.produto,
-    required this.usuario,
+    required this.sessao,
     required this.tipo,
   });
 
   final Produto produto;
-  final AppUser usuario;
+  final Sessao sessao;
   final TipoMovimentacao tipo;
 
   @override
@@ -51,26 +50,7 @@ class _FolhaMovimentacaoState extends State<_FolhaMovimentacao> {
   bool _salvando = false;
   String? _erro;
 
-  List<String> get _motivos => switch (widget.tipo) {
-        TipoMovimentacao.entrada => const [
-            'Compra',
-            'Devolução de cliente',
-            'Transferência',
-            'Outro',
-          ],
-        TipoMovimentacao.saida => const [
-            'Venda',
-            'Uso interno',
-            'Perda ou avaria',
-            'Vencimento',
-            'Transferência',
-            'Outro',
-          ],
-        TipoMovimentacao.ajuste => const [
-            'Contagem periódica',
-            'Correção de erro',
-          ],
-      };
+  List<String> get _motivos => widget.sessao.vocabulario.motivos(widget.tipo);
 
   int? get _informado => int.tryParse(_quantidade.text);
 
@@ -110,21 +90,21 @@ class _FolhaMovimentacaoState extends State<_FolhaMovimentacao> {
       _erro = null;
     });
     try {
-      await Services.read(context).products.move(
-            produtoId: widget.produto.id!,
-            tipo: widget.tipo,
-            quantidade: _informado!,
-            motivo: _motivo,
-            autor: widget.usuario,
-          );
+      await widget.sessao.estoque.move(
+        produtoId: widget.produto.id!,
+        tipo: widget.tipo,
+        quantidade: _informado!,
+        motivo: _motivo,
+        autor: widget.sessao.usuario,
+      );
       if (!mounted) return;
-      mostrarAviso(context, '${widget.tipo.label} registrada');
+      mostrarAviso(context, 'Quantidade atualizada');
       Navigator.pop(context);
     } on EstoqueInsuficienteException catch (e) {
       // Someone else moved this product while the form was open.
-      _falhar('Só há ${e.disponivel} unidades em estoque.');
+      _falhar('Só há ${e.disponivel} ${widget.produto.unidade.sigla}.');
     } on ProdutoInexistenteException {
-      _falhar('Este produto foi excluído.');
+      _falhar('Este item foi excluído.');
     } on Exception {
       _falhar('Não foi possível registrar. Verifique sua conexão.');
     }
@@ -158,13 +138,10 @@ class _FolhaMovimentacaoState extends State<_FolhaMovimentacao> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            widget.tipo.label,
+            widget.sessao.vocabulario.acao(widget.tipo),
             style: Theme.of(context).textTheme.titleLarge,
           ),
-          Text(
-            widget.produto.nome,
-            style: const TextStyle(color: AppColors.textoSuave),
-          ),
+          Text(widget.produto.nome, style: context.textoSuave),
           const SizedBox(height: 20),
           Row(
             spacing: 12,
@@ -186,14 +163,14 @@ class _FolhaMovimentacaoState extends State<_FolhaMovimentacao> {
                   ],
                   onChanged: (_) => setState(() {}),
                   style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
+                    fontFamily: fonteDeTitulo,
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
                   ),
                   decoration: InputDecoration(
                     labelText: contagem ? 'Quantidade contada' : 'Quantidade',
-                    errorText: excedeu
-                        ? 'Só há ${widget.produto.quantidade} em estoque'
-                        : null,
+                    errorText:
+                        excedeu ? 'Só há ${widget.produto.quantidade}' : null,
                   ),
                 ),
               ),
@@ -205,10 +182,11 @@ class _FolhaMovimentacaoState extends State<_FolhaMovimentacao> {
             ],
           ),
           const SizedBox(height: 20),
-          const Text('Motivo', style: TextStyle(color: AppColors.textoSuave)),
+          Text('Motivo', style: context.textoSuave),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
+            runSpacing: 8,
             children: [
               for (final m in _motivos)
                 ChoiceChip(
@@ -222,8 +200,8 @@ class _FolhaMovimentacaoState extends State<_FolhaMovimentacao> {
           Text(
             saldo == null
                 ? 'Informe a quantidade'
-                : 'Estoque: de ${formatarNumero(widget.produto.quantidade)} para '
-                    '${formatarNumero(saldo)} un.',
+                : 'De ${formatarNumero(widget.produto.quantidade)} para '
+                    '${formatarNumero(saldo)} ${widget.produto.unidade.sigla}',
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 16),
           ),
@@ -232,7 +210,7 @@ class _FolhaMovimentacaoState extends State<_FolhaMovimentacao> {
             Text(
               erro,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.critico),
+              style: TextStyle(color: context.cores.critico),
             ),
           ],
           const SizedBox(height: 16),

@@ -1,0 +1,10 @@
+.engradado { --largura: 330px; --x: 52%; --y: 72%; --tempo: 7s; }
+.banana { --largura: 190px; --x: 34%; --y: 42%; --giro: -10deg; --tempo: 5.6s; }
+.cafe { --largura: 180px; --x: 66%; --y: 38%; --giro: 9deg; --tempo: 6.2s; }
+.maca { --largura: 104px; --x: 86%; --y: 62%; --tempo: 4.7s; }
+
+@media (max-width: 820px) {
+  .engradado { --y: 76%; }
+  .banana { --x: 30%; --y: 50%; }
+  .cafe { --x: 68%; --y: 40%; }
+}

@@ -21,7 +21,7 @@ enum AuthFailure {
         invalidCredentials => 'E-mail ou senha incorretos.',
         invalidEmail => 'E-mail mal formatado.',
         emailInUse => 'Este e-mail já está sendo utilizado.',
-        weakPassword => 'A senha deve ter pelo menos 6 caracteres.',
+        weakPassword => 'Escolha uma senha mais forte.',
         tooManyRequests =>
           'Muitas tentativas. Aguarde alguns minutos e tente de novo.',
         network => 'Sem conexão. Verifique sua internet.',
@@ -235,6 +235,7 @@ class FirebaseAuthRepository implements AuthRepository {
       case 'email-already-in-use':
         return AuthFailure.emailInUse;
       case 'weak-password':
+      case 'password-does-not-meet-requirements':
         return AuthFailure.weakPassword;
       case 'too-many-requests':
         return AuthFailure.tooManyRequests;

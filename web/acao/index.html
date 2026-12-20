@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://identitytoolkit.googleapis.com; base-uri 'none'; form-action 'none'">
+  <title>Prateleira: sua conta</title>
+  <link rel="icon" type="image/png" href="../icons/icon-192.png">
+  <link rel="stylesheet" href="../paginas.css">
+  <link rel="stylesheet" href="acao.css">
+  <!-- Links from any other Firebase project are refused. The number is public: it is part of the app. -->
+  <script type="module" src="acao.js" data-projeto="648505166389" id="programa"></script>
+</head>
+<body>
+  <div class="vitrine" aria-hidden="true">
+    <div class="marca"><img src="../icons/icon-192.png" alt=""> Prateleira</div>
+    <img class="item cesta" src="../assets/assets/itens/cesta.webp" alt="">
+    <img class="item pao" src="../assets/assets/itens/pao.webp" alt="">
+    <img class="item limao" src="../assets/assets/itens/limao.webp" alt="">
+    <img class="item leite" src="../assets/assets/itens/leite.webp" alt="">
+  </div>
+  <main aria-live="polite">
+    <section id="inicio">
+      <h1 id="titulo">Só um instante</h1>
+      <p id="texto">Estamos lendo o seu link.</p>
+      <button class="botao" id="confirmar" hidden>Confirmar meu e-mail</button>
+    </section>
+    <form id="nova-senha" hidden>
+      <label for="senha">Nova senha</label>
+      <input id="senha" type="password" autocomplete="new-password" required>
+      <ul id="requisitos"></ul>
+      <label for="repetida">Repita a senha</label>
+      <input id="repetida" type="password" autocomplete="new-password" required>
+      <p class="erro" id="erro" role="alert"></p>
+      <button class="botao">Salvar nova senha</button>
+    </form>
+    <div id="depois" hidden>
+      <a class="botao" href="prateleira://abrir">Abrir o app</a>
+      <p id="dica">Se você se cadastrou em outro aparelho, volte para ele: o app percebe a confirmação sozinho.</p>
+    </div>
+    <noscript>Esta página precisa de JavaScript.</noscript>
+  </main>
+</body>
+</html>

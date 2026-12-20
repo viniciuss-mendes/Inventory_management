@@ -50,7 +50,7 @@ class _PaginaRecuperarSenhaState extends State<PaginaRecuperarSenha> {
       return Scaffold(
         appBar: AppBar(),
         body: EstadoVazio(
-          icone: Icons.mark_email_read_outlined,
+          imagem: 'cesta',
           titulo: 'Confira seu e-mail',
           mensagem: 'Se houver uma conta com ${_email.text.trim()}, você vai '
               'receber um link para criar uma nova senha.',

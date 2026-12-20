@@ -1,92 +1,85 @@
-# Inventory Management
+# Prateleira
 
 [![CI](https://github.com/viniciuss-mendes/Inventory_management/actions/workflows/ci.yml/badge.svg)](https://github.com/viniciuss-mendes/Inventory_management/actions/workflows/ci.yml)
 
-An app built with **Flutter** and **Firebase** for managing a company's stock and its employees, with role-based access control. It also tells what will run out, when, and how much to buy.
+One app for the pantry of a family and the stock of a small business, built with **Flutter** and **Firebase**. It tells what is running out, what is about to expire and what to buy, and several people can look after the same space.
 
-**[Try it in the browser](https://viniciuss-mendes.github.io/Inventory_management/)**: the real app with fictional data, no account needed. Switch between an administrator, an employee and someone who is not approved yet.
+**[Try it in the browser](https://viniciuss-mendes.github.io/Inventory_management/)**: the real app with fictional data, no account needed. Switch between the owner, someone from the team and someone who has just been invited.
 
-![Planning on a wide screen: what runs out, the shopping list and its cost](docs/screenshots/planning-wide.png)
+![Analyses on a wide screen: money spent, used and wasted, expiry calendar and value by place](docs/screenshots/analyses-wide.webp)
 
-> **Status:** working on Android, tested on a Samsung Galaxy S25 FE (Android 17). The iOS project has not been migrated yet. See [known issues](#known-issues).
-
-| Dashboard | Products | Stock out | Alerts |
+| Home | Items | Shopping | People |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/dashboard.png" width="200" alt="Dashboard with stock value, low stock and expired products"> | <img src="docs/screenshots/products.png" width="200" alt="Product list with search, filters and status"> | <img src="docs/screenshots/stock-out.png" width="200" alt="Form that records a stock exit with its reason"> | <img src="docs/screenshots/alerts.png" width="200" alt="Products that need attention, most urgent first"> |
+| <img src="docs/screenshots/home.webp" width="200" alt="First tab with floating pictures of what needs attention"> | <img src="docs/screenshots/items.webp" width="200" alt="Items with pictures, quantities and expiry status"> | <img src="docs/screenshots/shopping.webp" width="200" alt="Shared shopping list and suggestions"> | <img src="docs/screenshots/people-dark.webp" width="200" alt="People who share a space, in the dark theme"> |
 
-<sub>The app's own screens, rendered with sample data.</sub>
+> **Status:** the Android version builds and is covered by tests, but version 3 has not been tried on a real phone yet. Only the demo runs on the web. See [known issues](#known-issues).
 
 ## Features
 
-**Stock**
-- Dashboard with product count, stock value, low stock, expired and soon-to-expire products, and the latest changes.
-- Stock in, stock out and physical count, each with a reason. Every change is recorded with who made it, when, and the resulting balance.
-- Search by name, sector, batch or barcode (accents are ignored), with status and sector filters and sorting.
-- Barcode and QR code scanner: a known code opens the product, a new one starts its registration.
-- Alerts for products that are expired, out of stock, expiring within 30 days, or at their minimum level.
-- CSV export through the system share sheet.
+**Spaces**
+- A space is a home or a business. Both have the same data and features; the words, the reasons for each change and the expiry warnings adapt to the kind.
+- One account can have several spaces, each with its own items, people and history.
+- **Shared management:** invite someone by email as a participant or an administrator. The invitation lasts 7 days and only works for whoever confirms that email.
 
-**Planning,** from the last 90 days of stock history
-- How long each product will last. Days without stock do not count, and losses are not consumption, so neither distorts the forecast.
-- Shopping list for 15, 30 or 60 days that also restores the minimum level, with its cost and a CSV export.
-- Batches that should expire before they are used, taking the ones that expire first.
-- Stock turnover, money in idle products, losses, entries and exits per week, and ABC classes.
+**Items**
+- Pictures suggested from the name, units (un, pack, box, kg, g, L, ml), places, batches, minimum level and expiry date.
+- In, out and count, each with a reason. Every change is recorded with who made it, when and the resulting balance. One tap uses a unit, and it can be undone.
+- Search that ignores accents, filters, barcode and QR code scanner, and CSV export.
 
-**Accounts and access**
-- Sign in with email and password or with Google, password reset by email, and a session that survives restarts.
-- **Self-registration with approval:** new users confirm their email and start as `Aguardando permissão` (pending). When an administrator approves them, the app opens by itself.
-- **Role-based access,** enforced by Firestore rules:
-  - `Funcionário` (employee): views, adds, edits and moves products.
-  - `Administrador` (administrator): also deletes products and manages the team, including other administrators.
+**Shopping and analyses**
+- A shopping list that everyone in the space sees live. Ticked items go into the stock together.
+- Suggestions for 7 to 60 days from the last 90 days of use. Days without stock do not count and losses are not consumption, so neither distorts the forecast.
+- What was bought, used and wasted, compared with the period before; a calendar of expiry dates; most used and idle items; value by place; busiest days; who records the most; turnover and ABC classes.
 
-Wide screens get a side rail and show products next to the list. The app has a dark interface in Brazilian Portuguese. Contrast, tap targets, screen reader labels and large text are checked by automated tests.
+**Accounts**
+- Anyone can sign up: confirming the email is enough. Email and password or Google, and password reset by email.
+- Passwords need 10 characters with upper and lower case, a number and a symbol, and cannot be a common one or contain the name or email.
+- Own pages to [confirm the email](https://viniciuss-mendes.github.io/Inventory_management/acao/#exemplo) and [choose a new password](https://viniciuss-mendes.github.io/Inventory_management/acao/#exemplo-senha).
+
+Light and dark themes, a side panel on wide screens, and an interface in Brazilian Portuguese. Contrast, tap targets, screen reader labels and large text are checked by automated tests on every main screen. The pictures stay still when animations are turned off.
 
 ## Tech stack
 
 | Layer | Technology |
 |---|---|
-| App | Flutter 3, Dart 3 (null safety) |
+| App | Flutter 3, Dart 3 |
 | Authentication | Firebase Authentication, `google_sign_in` |
 | Database | Cloud Firestore |
 | Barcode scanner | `mobile_scanner` |
+| Email pages | HTML, CSS and JavaScript, no dependencies |
 | Testing | `flutter_test`, `fake_cloud_firestore`, Firestore emulator |
 | CI | GitHub Actions |
 
 ## Architecture
 
-Screens never talk to Firebase directly. They depend on small repository interfaces that are provided through an `InheritedWidget` (`Services`). Production wires them to Firebase; the demo and the tests wire them to in-memory ones. The same contract tests run against both kinds of product repository, so the demo follows the same rules as Firebase.
+Screens never talk to Firebase directly. They depend on small repository interfaces provided through an `InheritedWidget` (`Services`). Production wires them to Firebase; the demo and the tests wire them to in-memory ones. The same contract tests run against both kinds, so the demo behaves like Firebase.
 
 ```text
 lib/
 ├── main.dart            # Initializes Firebase and starts the app
 ├── main_demo.dart       # Starts the demo published on the web
-├── app.dart             # MaterialApp, theme and language
-├── theme/               # Dark palette, component themes, look of each product status
-├── models/              # Plain Dart models and the planning calculations
+├── theme/               # Colors of both themes and component styles
+├── models/              # Plain Dart: spaces, items, vocabulary, forecast, analyses, password rules
+├── repositories/        # Interfaces and their Firebase implementations
+├── services/            # Dependency provider, preferences and the open session
 ├── demo/                # Fictional data, in-memory repositories and the bar that switches people
-├── repositories/        # AuthRepository, UserRepository, ProductRepository (+ Firebase implementations)
-├── services/            # Services: dependency provider for the widget tree
-├── pages/               # Access gate, sign-in screens, the tabs, product, scanner and team screens
-├── widgets/             # Reusable UI: list items, empty states, sign-in layout
-└── utils/               # Formatting, parsing and CSV
-test/
-├── models/ utils/       # Unit tests
-├── repositories/        # Repository tests against a fake Firestore
-├── pages/               # Widget tests of the screens and of accessibility
-├── demo/                # Whole journeys through the demo
-└── helpers/             # In-memory fakes and a test app harness
+├── pages/               # Access gate, sign-in, tabs, item, people and scanner screens
+├── widgets/             # Floating pictures, navigation, charts, list items
+└── utils/               # Formatting, parsing, CSV and the invitation message
+web/acao/                # Pages opened from the confirmation and password emails
+web/convite/             # Page opened from an invitation
+test/                    # Unit, repository contract, screen, accessibility and journey tests
 rules_test/              # Security rules tests against the Firestore emulator
 ```
 
-A product quantity only changes in the same transaction that writes an entry to `movimentacoes`. The security rules reject any other write, and history entries cannot be edited or deleted.
-
-Firestore collections:
-
-| Collection | Document id | Fields |
-|---|---|---|
-| `users` | Firebase Auth uid | `nome`, `email`, `role` |
-| `estoque` | auto id | `nome`, `setor`, `quantidade`, `ultimaMovimentacao`, and optionally `codigo`, `minimo`, `custo`, `lote`, `fabricacao`, `validade` |
-| `movimentacoes` | auto id | `produtoId`, `produtoNome`, `tipo`, `quantidade`, `saldo`, `motivo`, `usuarioId`, `usuarioNome`, `data` |
+| Firestore path | Fields |
+|---|---|
+| `users/{uid}` | `nome`, `email` |
+| `espacos/{id}` | `nome`, `tipo`, `dono`, `admins`, `membrosIds`, `membros`, `criadoEm` |
+| `espacos/{id}/produtos/{id}` | `nome`, `setor`, `quantidade`, `ultimaMovimentacao`, and optionally `unidade`, `imagem`, `codigo`, `minimo`, `custo`, `lote`, `fabricacao`, `validade` |
+| `espacos/{id}/movimentacoes/{id}` | `produtoId`, `produtoNome`, `tipo`, `quantidade`, `saldo`, `motivo`, `custo`, `usuarioId`, `usuarioNome`, `data` |
+| `espacos/{id}/lista/{id}` | `nome`, `quantidade`, `produtoId`, `comprado`, `autorNome`, `criadoEm` |
+| `convites/{id}` | `espacoId`, `espacoNome`, `tipo`, `email`, `papel`, `autorNome`, `expiraEm` |
 
 ## Getting started
 
@@ -104,7 +97,8 @@ The Firebase configuration file is **not committed** to this repository, because
 2. Register an Android app in that project using the package name `app.stockcontrol.inventory`.
 3. Download the generated `google-services.json` and place it at `android/app/google-services.json`. A template is available at `android/app/google-services.json.example`.
 4. With the [Firebase CLI](https://firebase.google.com/docs/cli), run `firebase deploy --only firestore,auth --project <your-project-id>`. It creates the Firestore database if needed (create it in the console first if you want a specific region), publishes `firestore.rules` and the indexes, and enables email/password sign-in.
-5. The first administrator must be set by hand: register in the app, then change the `role` field of your document in the `users` collection to `Administrador`.
+5. To use the app's own email pages, open **Authentication > Templates**, edit a template, choose **Customize action URL** and point it to the published `web/acao/` page. Change the project number in `web/acao/index.html` to yours.
+6. To enforce the password rules on the server too, turn them on in **Authentication > Settings > Password policy**.
 
 For **Google sign-in**, also enable the Google provider in the Firebase console, register the SHA-1 of your signing key in the Android app, and download `google-services.json` again.
 
@@ -146,38 +140,36 @@ firebase emulators:exec --only firestore --project demo-inventory "npm test --pr
 
 ## Known issues
 
+- An invitation opens the inviter's own email app with the message ready to send. Sending it from a server would need a paid Firebase plan.
 - Only the demo runs on the web. The app with Firebase has not been set up for browsers.
+- Spaces and accounts cannot be deleted from the app yet. A person can leave a space, but its owner cannot.
+- Version 2 kept a single stock for everyone. Its data stays in Firestore but is closed by the new rules, and is not moved to a space automatically.
 - The forecast assumes that the next weeks will be like the last ones. It does not know about seasons or promotions.
-- Every change to the stock needs an internet connection. Without one, the app shows an error instead of saving it for later, so nothing is recorded twice.
-- Google sign-in, the barcode scanner and the CSV share sheet depend on the device and are not covered by automated tests.
-- Administrators approve people but cannot remove an account from the app. That is done in the Firebase console.
+- Changing the stock needs an internet connection. Without one, the app shows an error instead of saving for later, so nothing is recorded twice. Ticking the shopping list does work offline.
+- Google sign-in, the scanner, the email app and the share sheet depend on the device and are not covered by automated tests.
 - The iOS project dates from 2022 and has not been migrated.
 - Releases are signed with the debug key; configure your own signing before publishing.
 
 ## Roadmap
 
-- [x] Declare missing dependencies and migrate to Dart 3 with null safety
-- [x] Update Flutter and Firebase packages
-- [x] Extract a data layer (repositories) from the screens
-- [x] Add unit and widget tests
-- [x] Set up continuous integration
-- [x] Migrate the Android project and build a debug APK
-- [x] Dark redesign, stock history, alerts, barcode scanner and Google sign-in
-- [x] Version and test the Firestore security rules
-- [x] Run the app on a real device
-- [x] Email confirmation and accessibility tests
-- [x] Planning, wide screens and a web demo
+- [ ] Delete a space and an account from the app
+- [ ] Notifications before something expires or runs out
 - [ ] Migrate the iOS project
 
 ## Security
 
-- Access is decided by `firestore.rules`, not by the app: a role only counts after the email is confirmed, users cannot change their own role, and the stock history cannot be rewritten.
+- Access is decided by `firestore.rules`, not by the app. Only members read a space, only its owner and administrators invite or remove people, and nobody can give themselves a role.
+- Joining requires an open invitation to the same confirmed email. The link alone gives no access.
+- The quantity of an item only changes together with an entry in the history, which cannot be edited or deleted.
+- The web pages only run their own scripts. The email page also refuses links from other Firebase projects.
 - Never commit `google-services.json`, `GoogleService-Info.plist`, keystores or `.env` files. They are listed in `.gitignore`.
 - Restrict the Firebase API key to this app in the Google Cloud console, and deploy the rules before using the app with real data.
 
 ## License
 
 Released under the [MIT License](LICENSE).
+
+The pictures of the items were rendered for this project from its own models and from [Poly Haven](https://polyhaven.com) ones (CC0). The fonts are [Red Hat Display and Text](https://github.com/RedHatOfficial/RedHatFont), under the [SIL Open Font License](assets/fonts/OFL.txt).
 
 ## Author
 

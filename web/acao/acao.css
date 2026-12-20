@@ -1,0 +1,15 @@
+.cesta { --largura: 300px; --x: 52%; --y: 70%; --tempo: 7s; }
+.pao { --largura: 170px; --x: 27%; --y: 40%; --giro: -8deg; --tempo: 5.5s; }
+.limao { --largura: 120px; --x: 80%; --y: 44%; --tempo: 4.8s; }
+.leite { --largura: 170px; --x: 57%; --y: 34%; --giro: 8deg; --tempo: 6.4s; }
+
+#dica {
+  margin-top: 18px;
+}
+
+@media (max-width: 820px) {
+  .cesta { --x: 56%; --y: 74%; }
+  .pao { --x: 24%; --y: 58%; }
+  .limao { --x: 86%; --y: 66%; }
+  .leite { --x: 70%; --y: 34%; }
+}

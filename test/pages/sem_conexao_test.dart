@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inventory_management/models/app_user.dart';
+import 'package:inventory_management/models/item_da_lista.dart';
 import 'package:inventory_management/models/movimentacao.dart';
 import 'package:inventory_management/models/produto.dart';
 import 'package:inventory_management/pages/pagina_formulario_produto.dart';
-import 'package:inventory_management/pages/pagina_principal.dart';
 import 'package:inventory_management/pages/pagina_produto.dart';
 import 'package:inventory_management/repositories/sem_conexao_exception.dart';
 import 'package:material_ui/material_ui.dart';
@@ -76,11 +76,11 @@ void main() {
     final estoque = _EstoqueSemRede([arroz]);
     await pumpApp(
       tester,
-      home: const PaginaProduto(produtoId: 'p0', usuario: ana),
+      home: naSessao((s) => PaginaProduto(produtoId: 'p0', sessao: s)),
       products: estoque,
     );
 
-    await tester.tocar(find.text('Saída'));
+    await tester.tocar(find.text('Usar'));
     await tester.enterText(find.byKey(const Key('campo-movimentacao')), '4');
     await tester.pumpAndSettle();
     await tester.tocar(find.text('Confirmar'));
@@ -102,13 +102,13 @@ void main() {
     final estoque = _EstoqueSemRede([]);
     await pumpApp(
       tester,
-      home: const PaginaFormularioProduto(usuario: ana),
+      home: naSessao((s) => PaginaFormularioProduto(sessao: s)),
       products: estoque,
     );
     await tester.enterText(find.byKey(const Key('campo-nome')), 'Martelo');
     await tester.enterText(find.byKey(const Key('campo-setor')), 'Ferramentas');
     await tester.enterText(find.byKey(const Key('campo-quantidade')), '3');
-    await tester.tocar(find.text('Cadastrar produto'));
+    await tester.tocar(find.text('Cadastrar item'));
 
     expect(
       find.text('Não foi possível salvar. Verifique sua conexão.'),
@@ -122,7 +122,7 @@ void main() {
     final estoque = _EstoqueSemRede([arroz]);
     await pumpApp(
       tester,
-      home: PaginaProduto(produtoId: 'p0', usuario: anaAdmin),
+      home: naSessao((s) => PaginaProduto(produtoId: 'p0', sessao: s)),
       products: estoque,
     );
     await tester.tocar(find.byTooltip('Excluir'));
@@ -138,25 +138,52 @@ void main() {
     estoque.carga.addError(const SemConexaoException());
     await pumpApp(
       tester,
-      home: const PaginaPrincipal(usuario: ana),
+      home: principal(),
       products: estoque,
     );
     expect(find.text('Não foi possível carregar'), findsOneWidget);
 
     estoque.carga.add([arroz]);
     await tester.pumpAndSettle();
-    expect(find.text('10 unidades'), findsOneWidget);
+    expect(find.text('Está tudo em ordem'), findsOneWidget);
   });
 
   testWidgets('a failed export is reported', (tester) async {
     await pumpApp(
       tester,
-      home: const PaginaPrincipal(usuario: ana),
+      home: principal(),
       products: InMemoryProductRepository([arroz]),
       compartilhar: (_, __) async => throw Exception('no app to share with'),
     );
-    await tester.tocar(find.text('Exportar'));
+    await tester.tocar(find.text('Conta'));
+    await tester.tocar(find.text('Exportar itens'));
 
     expect(find.text('Não foi possível exportar.'), findsOneWidget);
+  });
+
+  testWidgets('what was bought stays on the list until it can be stored',
+      (tester) async {
+    final estoque = _EstoqueSemRede([arroz]);
+    final lista = InMemoryListaRepository(const [
+      ItemDaLista(id: 'a', nome: 'Arroz', produtoId: 'p0', comprado: true),
+      ItemDaLista(id: 'b', nome: 'Pão', quantidade: 2, comprado: true),
+    ]);
+    await pumpApp(tester, home: principal(), products: estoque, lista: lista);
+    await tester.tocar(find.text('Compras').last);
+
+    await tester.tocar(find.text('Guardar 2 comprados'));
+    expect(
+      find.text('Não foi possível salvar. Verifique a conexão.'),
+      findsOneWidget,
+    );
+    expect(lista.itens, hasLength(2));
+
+    estoque.conectado = true;
+    await tester.tocar(find.text('Guardar 2 comprados'));
+    expect(lista.itens, isEmpty);
+    expect(estoque.items.map((p) => (p.nome, p.quantidade)), [
+      ('Arroz', 11),
+      ('Pão', 2),
+    ]);
   });
 }

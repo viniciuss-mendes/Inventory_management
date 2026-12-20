@@ -1,65 +1,88 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../models/app_user.dart';
+import '../models/espaco.dart';
+import '../models/movimentacao.dart';
 import '../models/produto.dart';
 import '../services/services.dart';
+import '../services/sessao.dart';
 import '../utils/csv.dart';
 import '../widgets/estados.dart';
 import '../widgets/layout.dart';
+import '../widgets/navegacao.dart';
 import 'aba_alertas.dart';
+import 'aba_analises.dart';
+import 'aba_compras.dart';
 import 'aba_conta.dart';
 import 'aba_inicio.dart';
 import 'aba_movimentacoes.dart';
-import 'aba_planejamento.dart';
 import 'aba_produtos.dart';
+import 'folha_espacos.dart';
 import 'pagina_formulario_produto.dart';
-import 'pagina_funcionarios.dart';
 import 'pagina_produto.dart';
 
 /// The app after sign in: tabs that share one live list of products.
 ///
-/// Narrow screens have a bar at the bottom and open products on top of it. Wide
-/// ones have a rail on the side, and show products next to the list.
+/// Narrow screens have a floating bar at the bottom and open products on top of
+/// it. Wide ones have a panel on the side, and show products next to the list.
 class PaginaPrincipal extends StatefulWidget {
-  const PaginaPrincipal({super.key, required this.usuario});
+  const PaginaPrincipal({
+    super.key,
+    required this.sessao,
+    required this.espacos,
+  });
 
-  final AppUser usuario;
+  final Sessao sessao;
+
+  /// Every space of this person, to switch between them.
+  final List<Espaco> espacos;
 
   @override
   State<PaginaPrincipal> createState() => _PaginaPrincipalState();
 }
 
+enum _Aba { inicio, produtos, compras, analises, conta, historico, alertas }
+
 class _PaginaPrincipalState extends State<PaginaPrincipal> {
-  static const _inicio = 0;
-  static const _produtos = 1;
-  static const _historico = 2;
+  /// The bottom bar has room for these. The other ones open from the first tab.
+  static const _ordemInferior = [
+    _Aba.inicio,
+    _Aba.produtos,
+    _Aba.compras,
+    _Aba.analises,
+    _Aba.conta,
+  ];
 
-  /// Not in the bottom bar, which has no room for it: opened from the first tab.
-  static const _planejamento = 5;
-
-  /// Tabs in the side rail, from top to bottom.
+  /// Tabs in the side panel, from top to bottom.
   static const _ordemLateral = [
-    _inicio,
-    _produtos,
-    _historico,
-    _planejamento,
-    3,
-    4,
+    _Aba.inicio,
+    _Aba.produtos,
+    _Aba.compras,
+    _Aba.analises,
+    _Aba.historico,
+    _Aba.alertas,
+    _Aba.conta,
   ];
 
   late final Stream<List<Produto>> _estoque;
   final _busca = TextEditingController();
   FiltroProduto _filtro = FiltroProduto.todos;
-  int _aba = _inicio;
-  bool _planejamentoAberto = false;
+  _Aba _aba = _Aba.inicio;
+
+  /// Tabs are built when they open for the first time, because some of them
+  /// read a lot of history.
+  final _abertas = {_Aba.inicio};
 
   /// Product shown next to the list, on wide screens.
   String? _selecionado;
 
+  Sessao get _sessao => widget.sessao;
+
+  bool get _amplo => MediaQuery.sizeOf(context).width >= larguraAmpla;
+
   @override
   void initState() {
     super.initState();
-    _estoque = Services.read(context).products.watchAll();
+    _estoque = _sessao.estoque.watchAll();
   }
 
   @override
@@ -72,28 +95,26 @@ class _PaginaPrincipalState extends State<PaginaPrincipal> {
     Navigator.push(context, MaterialPageRoute(builder: (_) => pagina));
   }
 
-  void _irPara(int aba) {
+  void _irPara(_Aba aba) {
     setState(() {
       _aba = aba;
-      if (aba == _planejamento) _planejamentoAberto = true;
+      _abertas.add(aba);
     });
   }
 
   void _abrirProduto(Produto produto) {
-    if (MediaQuery.sizeOf(context).width >= larguraAmpla) {
-      setState(() {
-        _selecionado = produto.id;
-        _aba = _produtos;
-      });
+    if (_amplo) {
+      _selecionado = produto.id;
+      _irPara(_Aba.produtos);
       return;
     }
-    _abrir(PaginaProduto(produtoId: produto.id!, usuario: widget.usuario));
+    _abrir(PaginaProduto(produtoId: produto.id!, sessao: _sessao));
   }
 
   void _novoProduto(List<Produto> produtos, {String codigo = ''}) {
     _abrir(
       PaginaFormularioProduto(
-        usuario: widget.usuario,
+        sessao: _sessao,
         codigo: codigo,
         setores: setoresDe(produtos),
       ),
@@ -101,11 +122,49 @@ class _PaginaPrincipalState extends State<PaginaPrincipal> {
   }
 
   void _verProdutos(FiltroProduto filtro, {String busca = ''}) {
-    setState(() {
-      _filtro = filtro;
-      _busca.text = busca;
-      _aba = _produtos;
-    });
+    _filtro = filtro;
+    _busca.text = busca;
+    _irPara(_Aba.produtos);
+  }
+
+  Future<void> _usarUm(Produto produto) async {
+    final vocabulario = _sessao.vocabulario;
+    Future<void> mover(
+      TipoMovimentacao tipo,
+      int quantidade,
+      String motivo,
+    ) =>
+        _sessao.estoque.move(
+          produtoId: produto.id!,
+          tipo: tipo,
+          quantidade: quantidade,
+          motivo: motivo,
+          autor: _sessao.usuario,
+        );
+    try {
+      await mover(TipoMovimentacao.saida, 1, vocabulario.saidaRapida);
+      if (!mounted) return;
+      mostrarAviso(
+        context,
+        '${vocabulario.saida} 1: ${produto.nome}',
+        acao: SnackBarAction(
+          label: 'Desfazer',
+          onPressed: () async {
+            try {
+              await mover(
+                TipoMovimentacao.ajuste,
+                produto.quantidade,
+                'Correção de erro',
+              );
+            } on Exception {
+              if (mounted) mostrarAviso(context, 'Não foi possível desfazer.');
+            }
+          },
+        ),
+      );
+    } on Exception {
+      if (mounted) mostrarAviso(context, 'Não foi possível registrar.');
+    }
   }
 
   Future<void> _escanear(List<Produto> produtos) async {
@@ -120,13 +179,13 @@ class _PaginaPrincipalState extends State<PaginaPrincipal> {
       _verProdutos(FiltroProduto.todos, busca: codigo);
     } else {
       _novoProduto(produtos, codigo: codigo);
-      mostrarAviso(context, 'Código novo. Complete o cadastro do produto.');
+      mostrarAviso(context, 'Código novo. Complete o cadastro.');
     }
   }
 
   Future<void> _exportar(List<Produto> produtos) async {
     if (produtos.isEmpty) {
-      mostrarAviso(context, 'Não há produtos para exportar.');
+      mostrarAviso(context, 'Ainda não há itens para exportar.');
       return;
     }
     try {
@@ -137,13 +196,20 @@ class _PaginaPrincipalState extends State<PaginaPrincipal> {
     }
   }
 
+  void _trocarEspaco() => mostrarFolhaDeEspacos(
+        context,
+        usuario: _sessao.usuario,
+        espacos: widget.espacos,
+        atual: _sessao.espaco,
+      );
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
       // The system back button returns to the first tab before leaving.
-      canPop: _aba == _inicio,
+      canPop: _aba == _Aba.inicio,
       onPopInvokedWithResult: (saiu, _) {
-        if (!saiu) _irPara(_inicio);
+        if (!saiu) _irPara(_Aba.inicio);
       },
       child: StreamBuilder<List<Produto>>(
         stream: _estoque,
@@ -153,10 +219,6 @@ class _PaginaPrincipalState extends State<PaginaPrincipal> {
           final alertas = produtos
               .where((p) => p.situacao(agora) != SituacaoProduto.normal)
               .length;
-
-          final largura = MediaQuery.sizeOf(context).width;
-          final amplo = largura >= larguraAmpla;
-          final rotulosAoLado = largura >= 1200;
           final Widget corpo;
           if (snapshot.hasError) {
             corpo = const EstadoVazio.erro();
@@ -164,104 +226,63 @@ class _PaginaPrincipalState extends State<PaginaPrincipal> {
             corpo = const Center(child: CircularProgressIndicator());
           } else {
             corpo = IndexedStack(
-              index: _aba,
+              index: _aba.index,
               children: [
-                AbaInicio(
-                  usuario: widget.usuario,
-                  produtos: produtos,
-                  aoVerProdutos: _verProdutos,
-                  aoAbrir: _abrirProduto,
-                  aoVerPlanejamento:
-                      amplo ? null : () => _irPara(_planejamento),
-                  aoVerHistorico: () => _irPara(_historico),
-                  aoVerEquipe: () =>
-                      _abrir(PaginaFuncionarios(usuario: widget.usuario)),
-                  aoCriar: () => _novoProduto(produtos),
-                  aoEscanear: () => _escanear(produtos),
-                  aoExportar: () => _exportar(produtos),
-                ),
-                AbaProdutos(
-                  produtos: produtos,
-                  busca: _busca,
-                  filtro: _filtro,
-                  aoFiltrar: (f) => setState(() => _filtro = f),
-                  aoAbrir: _abrirProduto,
-                  aoCriar: () => _novoProduto(produtos),
-                  aoEscanear: () => _escanear(produtos),
-                  selecionado: _selecionado,
-                  detalhes: amplo ? _detalhes() : null,
-                ),
-                const AbaMovimentacoes(),
-                AbaAlertas(produtos: produtos, aoAbrir: _abrirProduto),
-                AbaConta(
-                  usuario: widget.usuario,
-                  aoVerEquipe: widget.usuario.role.canManageUsers
-                      ? () =>
-                          _abrir(PaginaFuncionarios(usuario: widget.usuario))
-                      : null,
-                  aoExportar: () => _exportar(produtos),
-                ),
-                if (_planejamentoAberto)
-                  AbaPlanejamento(
-                    produtos: produtos,
-                    aoAbrir: _abrirProduto,
-                    aoVoltar: amplo ? null : () => _irPara(_inicio),
-                  ),
+                for (final aba in _Aba.values)
+                  if (_abertas.contains(aba))
+                    _conteudo(aba, produtos, alertas)
+                  else
+                    const SizedBox.shrink(),
               ],
             );
           }
 
-          final destinos = [
-            const _Destino(Icons.home_outlined, 'Início', Icons.home),
-            const _Destino(
-              Icons.inventory_2_outlined,
-              'Produtos',
-              Icons.inventory_2,
-            ),
-            const _Destino(Icons.swap_vert, 'Histórico'),
-            _Destino(
-              Icons.notifications_outlined,
-              'Alertas',
-              Icons.notifications,
-              alertas,
-            ),
-            const _Destino(Icons.person_outline, 'Conta', Icons.person),
-            const _Destino(Icons.insights, 'Planejamento'),
-          ];
+          final amplo = _amplo;
+          final ordem = amplo ? _ordemLateral : _ordemInferior;
+          final comRotulos = MediaQuery.sizeOf(context).width >= 1200;
+          final navegacao = NavegacaoFlutuante(
+            lateral: amplo,
+            comRotulos: comRotulos,
+            destinos: [for (final aba in ordem) _destino(aba, alertas)],
+            atual: ordem.indexOf(_aba),
+            aoIr: (i) => _irPara(ordem[i]),
+            topo: !amplo
+                ? null
+                : BotaoDeEspaco(
+                    espaco: _sessao.espaco,
+                    compacto: !comRotulos,
+                    aoTocar: _trocarEspaco,
+                  ),
+          );
 
           return Scaffold(
+            // Lets the content show through the floating bar.
+            extendBody: true,
             body: Row(
               children: [
-                if (amplo) ...[
+                if (amplo)
                   SafeArea(
                     right: false,
-                    child: NavigationRail(
-                      scrollable: true,
-                      extended: rotulosAoLado,
-                      labelType: rotulosAoLado
-                          ? NavigationRailLabelType.none
-                          : NavigationRailLabelType.all,
-                      selectedIndex: _ordemLateral.indexOf(_aba),
-                      onDestinationSelected: (i) => _irPara(_ordemLateral[i]),
-                      destinations: [
-                        for (final aba in _ordemLateral) destinos[aba].lateral,
-                      ],
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 0, 16),
+                      child: navegacao,
                     ),
                   ),
-                  const VerticalDivider(),
-                ],
                 // The key keeps the state of the tabs when the window changes.
                 Expanded(key: const ValueKey('abas'), child: corpo),
               ],
             ),
             bottomNavigationBar: amplo
                 ? null
-                : NavigationBar(
-                    selectedIndex: _aba == _planejamento ? _inicio : _aba,
-                    onDestinationSelected: _irPara,
-                    destinations: [
-                      for (final d in destinos.take(_planejamento)) d.inferior,
-                    ],
+                : SafeArea(
+                    minimum: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                    child: Center(
+                      heightFactor: 1,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 520),
+                        child: navegacao,
+                      ),
+                    ),
                   ),
           );
         },
@@ -269,48 +290,103 @@ class _PaginaPrincipalState extends State<PaginaPrincipal> {
     );
   }
 
+  Widget _conteudo(_Aba aba, List<Produto> produtos, int alertas) {
+    // Tabs outside the bottom bar need their own way back.
+    final voltar = _amplo ? null : () => _irPara(_Aba.inicio);
+    return switch (aba) {
+      _Aba.inicio => AbaInicio(
+          sessao: _sessao,
+          produtos: produtos,
+          alertas: alertas,
+          aoTrocarEspaco: _amplo ? null : _trocarEspaco,
+          aoVerProdutos: _verProdutos,
+          aoAbrir: _abrirProduto,
+          aoVerAlertas: () => _irPara(_Aba.alertas),
+          aoVerHistorico: () => _irPara(_Aba.historico),
+          aoVerCompras: () => _irPara(_Aba.compras),
+          aoCriar: () => _novoProduto(produtos),
+          aoEscanear: () => _escanear(produtos),
+        ),
+      _Aba.produtos => AbaProdutos(
+          vocabulario: _sessao.vocabulario,
+          produtos: produtos,
+          busca: _busca,
+          filtro: _filtro,
+          aoFiltrar: (f) => setState(() => _filtro = f),
+          aoAbrir: _abrirProduto,
+          aoUsar: _usarUm,
+          aoCriar: () => _novoProduto(produtos),
+          aoEscanear: () => _escanear(produtos),
+          selecionado: _selecionado,
+          detalhes: _amplo ? _detalhes() : null,
+        ),
+      _Aba.compras => AbaCompras(
+          sessao: _sessao,
+          produtos: produtos,
+          aoAbrir: _abrirProduto,
+        ),
+      _Aba.analises => AbaAnalises(
+          sessao: _sessao,
+          produtos: produtos,
+          aoAbrir: _abrirProduto,
+        ),
+      _Aba.conta => AbaConta(
+          sessao: _sessao,
+          aoTrocarEspaco: _trocarEspaco,
+          aoExportar: () => _exportar(produtos),
+        ),
+      _Aba.historico => AbaMovimentacoes(sessao: _sessao, aoVoltar: voltar),
+      _Aba.alertas => AbaAlertas(
+          produtos: produtos,
+          aoAbrir: _abrirProduto,
+          aoVoltar: voltar,
+        ),
+    };
+  }
+
+  Destino _destino(_Aba aba, int alertas) => switch (aba) {
+        _Aba.inicio => const Destino('Início', Icons.home_outlined, Icons.home),
+        _Aba.produtos => Destino(
+            _sessao.vocabulario.itens,
+            Icons.grid_view_outlined,
+            Icons.grid_view_rounded,
+          ),
+        _Aba.compras => const Destino(
+            'Compras',
+            Icons.shopping_basket_outlined,
+            Icons.shopping_basket,
+          ),
+        _Aba.analises => const Destino(
+            'Análises',
+            Icons.insert_chart_outlined,
+            Icons.insert_chart,
+          ),
+        _Aba.historico =>
+          const Destino('Histórico', Icons.history, Icons.history),
+        _Aba.alertas => Destino(
+            'Alertas',
+            Icons.notifications_outlined,
+            Icons.notifications,
+            avisos: alertas,
+          ),
+        _Aba.conta =>
+          const Destino('Conta', Icons.person_outline, Icons.person),
+      };
+
   Widget _detalhes() {
     final id = _selecionado;
     if (id == null) {
       return const EstadoVazio(
-        icone: Icons.touch_app_outlined,
-        titulo: 'Escolha um produto',
+        imagem: 'organizador',
+        titulo: 'Escolha um item',
         mensagem: 'Os detalhes, a previsão e o histórico aparecem aqui.',
       );
     }
     return PaginaProduto(
       key: ValueKey(id),
       produtoId: id,
-      usuario: widget.usuario,
+      sessao: _sessao,
       aoExcluir: () => setState(() => _selecionado = null),
     );
   }
-}
-
-/// A tab, as it appears in the bottom bar and in the side rail.
-class _Destino {
-  const _Destino(this.icone, this.rotulo, [this.iconeAtivo, this.avisos = 0]);
-
-  final IconData icone;
-  final String rotulo;
-  final IconData? iconeAtivo;
-  final int avisos;
-
-  Widget _icone(IconData icone) => Badge(
-        isLabelVisible: avisos > 0,
-        label: Text('$avisos'),
-        child: Icon(icone),
-      );
-
-  NavigationDestination get inferior => NavigationDestination(
-        icon: _icone(icone),
-        selectedIcon: _icone(iconeAtivo ?? icone),
-        label: rotulo,
-      );
-
-  NavigationRailDestination get lateral => NavigationRailDestination(
-        icon: _icone(icone),
-        selectedIcon: _icone(iconeAtivo ?? icone),
-        label: Text(rotulo),
-      );
 }

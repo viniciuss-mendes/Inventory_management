@@ -3,6 +3,7 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inventory_management/models/movimentacao.dart';
 import 'package:inventory_management/models/produto.dart';
+import 'package:inventory_management/models/unidade.dart';
 import 'package:inventory_management/repositories/product_repository.dart';
 
 import '../helpers/fakes.dart';
@@ -10,10 +11,16 @@ import '../helpers/fakes.dart';
 void main() {
   late FakeFirebaseFirestore firestore;
   late FirestoreProductRepository repository;
+  late CollectionReference<Map<String, dynamic>> produtos;
 
   setUp(() {
     firestore = FakeFirebaseFirestore();
-    repository = FirestoreProductRepository(firestore: firestore);
+    repository = FirestoreProductRepository(
+      'e1',
+      diasDeAviso: 7,
+      firestore: firestore,
+    );
+    produtos = firestore.collection('espacos/e1/produtos');
   });
 
   final arroz = Produto(
@@ -25,6 +32,8 @@ void main() {
     custo: 4.5,
     lote: 12,
     validade: DateTime(2026, 12, 10),
+    unidade: Unidade.pacote,
+    imagem: 'arroz',
   );
 
   Future<Produto> cadastrar() async {
@@ -47,13 +56,17 @@ void main() {
     expect(produto.custo, 4.5);
     expect(produto.validade, DateTime(2026, 12, 10));
     expect(produto.fabricacao, isNull);
+    expect(produto.unidade, Unidade.pacote);
+    expect(produto.imagem, 'arroz');
+    expect(produto.diasDeAviso, 7);
 
-    final doc = await firestore.collection('estoque').doc(produto.id).get();
+    final doc = await produtos.doc(produto.id).get();
     final registro = (await repository.watchMovements().first).single;
     expect(doc.data(), isNot(contains('fabricacao')));
     expect(doc['ultimaMovimentacao'], registro.id);
     expect(registro.saldo, 40);
     expect(registro.usuarioNome, 'Ana Lima');
+    expect(registro.valor, 180);
   });
 
   test('move changes the quantity and records it', () async {
@@ -127,6 +140,14 @@ void main() {
     expect(salvo?.quantidade, 40);
   });
 
+  test('each space has its own stock', () async {
+    await cadastrar();
+    final outro = FirestoreProductRepository('e2', firestore: firestore);
+
+    expect(await outro.watchAll().first, isEmpty);
+    expect(await outro.watchMovements().first, isEmpty);
+  });
+
   test('delete removes the product and keeps its history', () async {
     final produto = await cadastrar();
 
@@ -137,8 +158,8 @@ void main() {
     expect(await repository.watchMovements().first, hasLength(1));
   });
 
-  test('reads documents written by older versions of the app', () async {
-    await firestore.collection('estoque').add({
+  test('reads documents without the newer fields', () async {
+    await produtos.add({
       'nome': 'Feijão',
       'setor': 'Alimentos',
       'lote': 3,
@@ -152,5 +173,6 @@ void main() {
     expect(produto.nome, 'Feijão');
     expect(produto.fabricacao, DateTime(2025, 5, 1));
     expect(produto.minimo, 0);
+    expect(produto.unidade, Unidade.un);
   });
 }

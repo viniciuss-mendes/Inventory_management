@@ -1,12 +1,16 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../models/app_user.dart';
+import '../models/catalogo.dart';
 import '../models/produto.dart';
+import '../models/unidade.dart';
 import '../services/services.dart';
+import '../services/sessao.dart';
+import '../theme/app_theme.dart';
 import '../utils/formatos.dart';
 import '../utils/valores.dart';
 import '../widgets/estados.dart';
+import '../widgets/foto.dart';
 import '../widgets/itens.dart';
 import '../widgets/layout_autenticacao.dart' show RotuloOuProgresso;
 
@@ -17,13 +21,13 @@ import '../widgets/layout_autenticacao.dart' show RotuloOuProgresso;
 class PaginaFormularioProduto extends StatefulWidget {
   const PaginaFormularioProduto({
     super.key,
-    required this.usuario,
+    required this.sessao,
     this.produto,
     this.codigo = '',
     this.setores = const [],
   });
 
-  final AppUser usuario;
+  final Sessao sessao;
   final Produto? produto;
 
   /// Barcode that was just scanned, for a new product.
@@ -63,6 +67,8 @@ class _PaginaFormularioProdutoState extends State<PaginaFormularioProduto> {
   );
   final _quantidade = TextEditingController();
 
+  late Unidade _unidade = _original?.unidade ?? Unidade.un;
+  late String _imagem = _original?.imagem ?? '';
   late DateTime? _fabricacao = _original?.fabricacao;
   late DateTime? _validade = _original?.validade;
   bool _salvando = false;
@@ -105,20 +111,22 @@ class _PaginaFormularioProdutoState extends State<PaginaFormularioProduto> {
       quantidade: _original?.quantidade ?? int.parse(_quantidade.text),
       fabricacao: _fabricacao,
       validade: _validade,
+      unidade: _unidade,
+      imagem: _imagem,
     );
 
-    final produtos = Services.read(context).products;
+    final produtos = widget.sessao.estoque;
     setState(() => _salvando = true);
     try {
       if (_editando) {
         await produtos.update(produto);
       } else {
-        await produtos.add(produto, autor: widget.usuario);
+        await produtos.add(produto, autor: widget.sessao.usuario);
       }
       if (!mounted) return;
       mostrarAviso(
         context,
-        _editando ? 'Alterações salvas' : 'Produto cadastrado',
+        _editando ? 'Alterações salvas' : 'Item cadastrado',
       );
       Navigator.pop(context);
     } on Exception {
@@ -131,11 +139,25 @@ class _PaginaFormularioProdutoState extends State<PaginaFormularioProduto> {
   static FormFieldValidator<String> _obrigatorio(String mensagem) =>
       (v) => (v == null || v.trim().isEmpty) ? mensagem : null;
 
+  Future<void> _escolherImagem() async {
+    final escolhida = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _FolhaDeImagens(atual: _imagem),
+    );
+    if (escolhida != null && mounted) setState(() => _imagem = escolhida);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final setor = widget.sessao.vocabulario.setor;
+    final setores = widget.setores.isEmpty
+        ? widget.sessao.vocabulario.setores
+        : widget.setores;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_editando ? 'Editar produto' : 'Novo produto'),
+        title: Text(_editando ? 'Editar item' : 'Novo item'),
       ),
       body: Form(
         key: _formKey,
@@ -147,6 +169,15 @@ class _PaginaFormularioProdutoState extends State<PaginaFormularioProduto> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  ListenableBuilder(
+                    listenable: _nome,
+                    builder: (context, _) => _Imagem(
+                      imagem: _imagem,
+                      nome: _nome.text,
+                      aoTrocar: _escolherImagem,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
                   TextFormField(
                     key: const Key('campo-nome'),
                     controller: _nome,
@@ -163,23 +194,37 @@ class _PaginaFormularioProdutoState extends State<PaginaFormularioProduto> {
                     inputFormatters: _limite,
                     textCapitalization: TextCapitalization.sentences,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(labelText: 'Setor *'),
-                    validator: _obrigatorio('Digite o setor'),
+                    decoration: InputDecoration(labelText: '$setor *'),
+                    validator: _obrigatorio('Preencha este campo'),
                   ),
-                  if (widget.setores.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Wrap(
-                        spacing: 8,
-                        children: [
-                          for (final s in widget.setores.take(6))
-                            ActionChip(
-                              label: Text(s),
-                              onPressed: () => _setor.text = s,
-                            ),
-                        ],
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final s in setores.take(6))
+                          ActionChip(
+                            label: Text(s),
+                            onPressed: () => _setor.text = s,
+                          ),
+                      ],
                     ),
+                  ),
+                  const SizedBox(height: 14),
+                  DropdownButtonFormField<Unidade>(
+                    key: const Key('campo-unidade'),
+                    initialValue: _unidade,
+                    decoration: const InputDecoration(labelText: 'Contar em'),
+                    items: [
+                      for (final u in Unidade.values)
+                        DropdownMenuItem(
+                          value: u,
+                          child: Text('${u.label} (${u.sigla})'),
+                        ),
+                    ],
+                    onChanged: (u) => setState(() => _unidade = u!),
+                  ),
                   if (!_editando) ...[
                     const SizedBox(height: 14),
                     TextFormField(
@@ -189,7 +234,7 @@ class _PaginaFormularioProdutoState extends State<PaginaFormularioProduto> {
                       inputFormatters: _digitos,
                       textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(
-                        labelText: 'Quantidade em estoque *',
+                        labelText: 'Quantidade agora *',
                       ),
                       validator: _obrigatorio('Digite a quantidade'),
                     ),
@@ -221,8 +266,7 @@ class _PaginaFormularioProdutoState extends State<PaginaFormularioProduto> {
                     inputFormatters: _digitos,
                     textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
-                      labelText: 'Estoque mínimo',
-                      helperText: 'Avisamos quando chegar a essa quantidade',
+                      labelText: 'Avisar quando chegar a',
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -271,7 +315,7 @@ class _PaginaFormularioProdutoState extends State<PaginaFormularioProduto> {
                   FilledButton(
                     onPressed: _salvando ? null : _salvar,
                     child: RotuloOuProgresso(
-                      _editando ? 'Salvar alterações' : 'Cadastrar produto',
+                      _editando ? 'Salvar alterações' : 'Cadastrar item',
                       ocupado: _salvando,
                     ),
                   ),
@@ -281,6 +325,104 @@ class _PaginaFormularioProdutoState extends State<PaginaFormularioProduto> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The picture of the item, which follows the name until someone picks one.
+class _Imagem extends StatelessWidget {
+  const _Imagem({
+    required this.imagem,
+    required this.nome,
+    required this.aoTrocar,
+  });
+
+  final String imagem;
+  final String nome;
+  final VoidCallback aoTrocar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        SizedBox(
+          height: 160,
+          child: CenaFlutuante([
+            ItemFlutuante(
+              imagem,
+              Alignment.center,
+              nome: nome,
+              tamanho: 136,
+            ),
+          ]),
+        ),
+        TextButton.icon(
+          onPressed: aoTrocar,
+          icon: const Icon(Icons.photo_library_outlined, size: 18),
+          label: const Text('Trocar imagem'),
+        ),
+      ],
+    );
+  }
+}
+
+class _FolhaDeImagens extends StatelessWidget {
+  const _FolhaDeImagens({required this.atual});
+
+  final String atual;
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = context.cores;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 12, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Escolha a imagem',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, ''),
+                child: const Text('Automática'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: GridView.extent(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            maxCrossAxisExtent: 112,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            children: [
+              for (final MapEntry(key: chave, value: rotulo)
+                  in Catalogo.imagens.entries)
+                Semantics(
+                  button: true,
+                  label: rotulo,
+                  selected: chave == atual,
+                  child: Material(
+                    color: chave == atual
+                        ? cores.superficieAlta
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(20),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => Navigator.pop(context, chave),
+                      child: Center(child: Foto(chave, tamanho: 80)),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -318,7 +460,7 @@ class _CampoDeData extends StatelessWidget {
       builder: (campo) => Semantics(
         button: true,
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(18),
           onTap: () => _escolher(context),
           child: InputDecorator(
             isEmpty: data == null,

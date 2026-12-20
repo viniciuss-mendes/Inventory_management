@@ -18,15 +18,6 @@ class RiscoDeVencimento {
   double get valor => unidades * produto.custo;
 }
 
-/// Units that came in and went out in seven days. Counts are left out.
-class SemanaDeMovimento {
-  const SemanaDeMovimento(this.inicio, this.entradas, this.saidas);
-
-  final DateTime inicio;
-  final int entradas;
-  final int saidas;
-}
-
 /// What to expect from a product, based on what left the stock.
 ///
 /// Batches of the same product are registered separately but share a barcode,
@@ -110,9 +101,7 @@ class Planejamento {
     required this.agora,
     required this.inicio,
     required this.itens,
-    required this.semanas,
     required this.riscos,
-    required this.perdas,
   });
 
   /// Reads the [movimentacoes] of the last [janela] days, newest first.
@@ -151,25 +140,17 @@ class Planejamento {
         _item(lotes, porGrupo[chave] ?? const [], inicio, agora),
     ]);
 
-    final custos = {for (final p in produtos) p.id!: p.custo};
     return Planejamento._(
       agora: agora,
       inicio: inicio,
       itens: itens,
-      semanas: _semanas(recentes, inicio, agora),
       riscos: [for (final i in itens) ..._riscos(i, agora)]
         ..sort((a, b) => b.valor.compareTo(a.valor)),
-      perdas: recentes.where((m) => m.ehPerda).fold(
-            0,
-            (soma, m) => soma - m.quantidade * (custos[m.produtoId] ?? 0),
-          ),
     );
   }
 
   /// Days of history that count. Older consumption says little about today.
   static const janela = 90;
-
-  static const _semanasNoGrafico = 12;
 
   /// An item has to sit still for this long before it is called idle.
   static const _diasParado = 30;
@@ -180,14 +161,8 @@ class Planejamento {
   final DateTime inicio;
   final List<ItemPlanejado> itens;
 
-  /// Oldest first, ending today.
-  final List<SemanaDeMovimento> semanas;
-
   /// Most expensive first.
   final List<RiscoDeVencimento> riscos;
-
-  /// Cost of what broke or expired in the period.
-  final double perdas;
 
   int get diasDeHistorico => (agora.difference(inicio).inHours / 24).round();
 
@@ -317,34 +292,5 @@ class Planejamento {
       }
     }
     return riscos;
-  }
-
-  static List<SemanaDeMovimento> _semanas(
-    List<Movimentacao> movimentacoes,
-    DateTime inicio,
-    DateTime agora,
-  ) {
-    final hoje = DateTime.utc(agora.year, agora.month, agora.day);
-    int semanasAtras(DateTime data) =>
-        hoje.difference(DateTime.utc(data.year, data.month, data.day)).inDays ~/
-        7;
-
-    final quantas = math.min(semanasAtras(inicio) + 1, _semanasNoGrafico);
-    final entradas = List.filled(quantas, 0);
-    final saidas = List.filled(quantas, 0);
-    for (final m in movimentacoes) {
-      final i = math.max(0, semanasAtras(m.data));
-      if (i >= quantas) continue;
-      if (m.tipo == TipoMovimentacao.entrada) entradas[i] += m.quantidade;
-      if (m.tipo == TipoMovimentacao.saida) saidas[i] -= m.quantidade;
-    }
-    return [
-      for (var i = quantas - 1; i >= 0; i--)
-        SemanaDeMovimento(
-          DateTime(agora.year, agora.month, agora.day - i * 7 - 6),
-          entradas[i],
-          saidas[i],
-        ),
-    ];
   }
 }

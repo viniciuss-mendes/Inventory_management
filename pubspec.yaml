@@ -1,8 +1,8 @@
 name: inventory_management
-description: Stock and employee management app with role-based access control, built with Flutter and Firebase.
+description: Shared stock management for homes and small businesses, built with Flutter and Firebase.
 publish_to: 'none'
 
-version: 2.1.0+3
+version: 3.0.0+4
 
 environment:
   sdk: ^3.0.0
@@ -18,6 +18,8 @@ dependencies:
   material_ui: ^1.14.0
   mobile_scanner: ^7.5.1
   share_plus: ^13.3.1
+  shared_preferences: ^2.5.3
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   fake_cloud_firestore: ^4.5.0
@@ -27,3 +29,21 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/itens/
+  fonts:
+    - family: Red Hat Display
+      fonts:
+        - asset: assets/fonts/RedHatDisplay-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/RedHatDisplay-ExtraBold.ttf
+          weight: 800
+    - family: Red Hat Text
+      fonts:
+        - asset: assets/fonts/RedHatText-Regular.ttf
+        - asset: assets/fonts/RedHatText-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/RedHatText-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/RedHatText-Bold.ttf
+          weight: 700

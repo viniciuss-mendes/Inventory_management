@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../models/app_user.dart';
 import '../models/movimentacao.dart';
 import '../models/planejamento.dart';
 import '../models/produto.dart';
-import '../services/services.dart';
+import '../services/sessao.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatos.dart';
 import '../widgets/estados.dart';
+import '../widgets/foto.dart';
 import '../widgets/itens.dart';
 import '../widgets/layout.dart';
 import 'folha_movimentacao.dart';
@@ -18,12 +18,12 @@ class PaginaProduto extends StatefulWidget {
   const PaginaProduto({
     super.key,
     required this.produtoId,
-    required this.usuario,
+    required this.sessao,
     this.aoExcluir,
   });
 
   final String produtoId;
-  final AppUser usuario;
+  final Sessao sessao;
 
   /// Called after the product is deleted, when these details are shown next to
   /// a list. Otherwise this is a screen of its own, and closes.
@@ -40,7 +40,7 @@ class _PaginaProdutoState extends State<PaginaProduto> {
   @override
   void initState() {
     super.initState();
-    final produtos = Services.read(context).products;
+    final produtos = widget.sessao.estoque;
     _produto = produtos.watchById(widget.produtoId);
     _historico =
         produtos.watchMovements(produtoId: widget.produtoId, limit: 50);
@@ -50,15 +50,15 @@ class _PaginaProdutoState extends State<PaginaProduto> {
     final ok = await confirmar(
       context,
       titulo: 'Excluir ${produto.nome}?',
-      mensagem: 'O produto sai do estoque e não pode ser recuperado. As '
-          'movimentações continuam no histórico.',
+      mensagem: 'O item não pode ser recuperado. As movimentações continuam '
+          'no histórico.',
       acao: 'Excluir',
     );
     if (!ok || !mounted) return;
     try {
-      await Services.read(context).products.delete(produto.id!);
+      await widget.sessao.estoque.delete(produto.id!);
       if (!mounted) return;
-      mostrarAviso(context, 'Produto excluído');
+      mostrarAviso(context, 'Item excluído');
       if (widget.aoExcluir case final aoExcluir?) {
         aoExcluir();
       } else {
@@ -74,7 +74,7 @@ class _PaginaProdutoState extends State<PaginaProduto> {
       context,
       MaterialPageRoute(
         builder: (_) => PaginaFormularioProduto(
-          usuario: widget.usuario,
+          sessao: widget.sessao,
           produto: produto,
         ),
       ),
@@ -95,8 +95,8 @@ class _PaginaProdutoState extends State<PaginaProduto> {
                 : snapshot.connectionState == ConnectionState.waiting
                     ? const Center(child: CircularProgressIndicator())
                     : const EstadoVazio(
-                        icone: Icons.inventory_2_outlined,
-                        titulo: 'Este produto não existe mais',
+                        imagem: 'caixa',
+                        titulo: 'Este item não existe mais',
                       ),
           );
         }
@@ -108,7 +108,7 @@ class _PaginaProdutoState extends State<PaginaProduto> {
                 icon: const Icon(Icons.edit_outlined),
                 onPressed: () => _editar(produto),
               ),
-              if (widget.usuario.role.canManageUsers)
+              if (widget.sessao.papel.podeGerir)
                 IconButton(
                   tooltip: 'Excluir',
                   icon: const Icon(Icons.delete_outline),
@@ -132,46 +132,45 @@ class _PaginaProdutoState extends State<PaginaProduto> {
     AsyncSnapshot<List<Movimentacao>> historico,
   ) {
     final movimentacoes = historico.data ?? const <Movimentacao>[];
+    final vocabulario = widget.sessao.vocabulario;
     void movimentar(TipoMovimentacao tipo) => mostrarFolhaDeMovimentacao(
           context,
           produto: p,
-          usuario: widget.usuario,
+          sessao: widget.sessao,
           tipo: tipo,
         );
 
     return ListaCentralizada(
       topo: 0,
       children: [
+        SizedBox(
+          height: 230,
+          child: CenaFlutuante([
+            ItemFlutuante(
+              p.imagem,
+              Alignment.center,
+              nome: p.nome,
+              tamanho: 196,
+            ),
+          ]),
+        ),
+        const SizedBox(height: 8),
         Text(
           p.nome,
-          style: Theme.of(context)
-              .textTheme
-              .headlineSmall
-              ?.copyWith(fontWeight: FontWeight.w700),
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 10),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: ChipDeSituacao(p.situacao(DateTime.now())),
-        ),
-        const SizedBox(height: 16),
+        Center(child: ChipDeSituacao(p.situacao(DateTime.now()))),
+        const SizedBox(height: 18),
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Em estoque',
-                  style: TextStyle(color: AppColors.textoSuave),
-                ),
-                Text(
-                  '${formatarNumero(p.quantidade)} un.',
-                  style: const TextStyle(
-                    fontSize: 36,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+                Text(vocabulario.emEstoque, style: context.textoSuave),
+                QuantidadeDoProduto(p, tamanho: 44),
                 const SizedBox(height: 14),
                 Row(
                   spacing: 12,
@@ -180,7 +179,7 @@ class _PaginaProdutoState extends State<PaginaProduto> {
                       child: FilledButton.icon(
                         onPressed: () => movimentar(TipoMovimentacao.entrada),
                         icon: const Icon(Icons.south_west, size: 18),
-                        label: const Text('Entrada'),
+                        label: Text(vocabulario.entrada),
                       ),
                     ),
                     Expanded(
@@ -189,7 +188,7 @@ class _PaginaProdutoState extends State<PaginaProduto> {
                             ? null
                             : () => movimentar(TipoMovimentacao.saida),
                         icon: const Icon(Icons.north_east, size: 18),
-                        label: const Text('Saída'),
+                        label: Text(vocabulario.saida),
                       ),
                     ),
                   ],
@@ -198,7 +197,7 @@ class _PaginaProdutoState extends State<PaginaProduto> {
                 TextButton.icon(
                   onPressed: () => movimentar(TipoMovimentacao.ajuste),
                   icon: const Icon(Icons.fact_check_outlined, size: 18),
-                  label: const Text('Corrigir pela contagem física'),
+                  label: const Text('Corrigir a quantidade'),
                 ),
               ],
             ),
@@ -210,14 +209,17 @@ class _PaginaProdutoState extends State<PaginaProduto> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Column(
               children: [
-                _Linha('Setor', p.setor),
+                _Linha(vocabulario.setor, p.setor),
                 if (p.codigo.isNotEmpty) _Linha('Código', p.codigo),
                 if (p.lote != null) _Linha('Lote', '${p.lote}'),
                 if (p.minimo > 0)
-                  _Linha('Estoque mínimo', '${formatarNumero(p.minimo)} un.'),
+                  _Linha(
+                    'Avisar quando chegar a',
+                    '${formatarNumero(p.minimo)} ${p.unidade.sigla}',
+                  ),
                 if (p.custo > 0) ...[
                   _Linha('Custo unitário', formatarMoeda(p.custo)),
-                  _Linha('Valor em estoque', formatarMoeda(p.valorTotal)),
+                  _Linha('Valor guardado', formatarMoeda(p.valorTotal)),
                 ],
                 if (p.fabricacao != null)
                   _Linha('Fabricação', formatarData(p.fabricacao!)),
@@ -230,13 +232,13 @@ class _PaginaProdutoState extends State<PaginaProduto> {
           const SizedBox(height: 12),
           previsao,
         ],
-        const TituloDeSecao('Histórico do produto'),
+        const TituloDeSecao('Histórico do item'),
         if (movimentacoes.isEmpty)
           Text(
             historico.hasError
                 ? 'Não foi possível carregar o histórico.'
                 : 'Nenhuma movimentação registrada.',
-            style: const TextStyle(color: AppColors.textoSuave),
+            style: context.textoSuave,
           )
         else
           Card(
@@ -273,11 +275,14 @@ class _PaginaProdutoState extends State<PaginaProduto> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Column(
           children: [
-            _Linha('Saída média', '${formatarDecimal(diario)} un. por dia'),
             _Linha(
-              'Previsão de falta',
+              'Uso médio',
+              '${formatarDecimal(diario)} ${p.unidade.sigla} por dia',
+            ),
+            _Linha(
+              'Previsão de acabar',
               item.disponivel == 0
-                  ? 'já está em falta'
+                  ? 'já acabou'
                   : dias == 0
                       ? 'hoje'
                       : dias > 365
@@ -296,7 +301,7 @@ class _PaginaProdutoState extends State<PaginaProduto> {
       < 0 => 'vencido',
       0 => 'vence hoje',
       1 => 'vence amanhã',
-      <= Produto.diasDeAviso => 'em $dias dias',
+      <= Produto.avisoPadrao => 'em $dias dias',
       _ => null,
     };
     final data = formatarData(p.validade!);
@@ -316,7 +321,7 @@ class _Linha extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          Text(rotulo, style: const TextStyle(color: AppColors.textoSuave)),
+          Text(rotulo, style: context.textoSuave),
           const SizedBox(width: 16),
           Expanded(child: Text(valor, textAlign: TextAlign.end)),
         ],

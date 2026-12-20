@@ -1,15 +1,35 @@
 /* Shown until Flutter draws its first frame on top of it. */
 body {
   margin: 0;
-  background: #0b0f15;
+  background: #0b3d2e;
 }
 
 #carregando {
   position: fixed;
   inset: 0;
   display: grid;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
   margin: 0;
-  color: #9ba8b9;
+  color: #b9d3c5;
   font: 16px system-ui, sans-serif;
+}
+
+#carregando img {
+  width: 84px;
+  border-radius: 24px;
+  animation: flutuar 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes flutuar {
+  to {
+    transform: translateY(-10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #carregando img {
+    animation: none;
+  }
 }

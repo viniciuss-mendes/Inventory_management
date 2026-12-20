@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'pages/portao_de_acesso.dart';
+import 'services/services.dart';
 import 'theme/app_theme.dart';
 
 /// Root widget of the app. Expects a `Services` widget above it.
@@ -21,16 +22,22 @@ class InventoryApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Inventory Management',
-      debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(),
-      locale: const Locale('pt', 'BR'),
-      supportedLocales: const [Locale('pt', 'BR')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      navigatorKey: navigatorKey,
-      builder: builder,
-      home: home ?? const PortaoDeAcesso(),
+    final preferencias = Services.of(context).preferencias;
+    return ListenableBuilder(
+      listenable: preferencias,
+      builder: (context, _) => MaterialApp(
+        title: 'Prateleira',
+        debugShowCheckedModeBanner: false,
+        theme: buildAppTheme(Brightness.light),
+        darkTheme: buildAppTheme(Brightness.dark),
+        themeMode: preferencias.tema,
+        locale: const Locale('pt', 'BR'),
+        supportedLocales: const [Locale('pt', 'BR')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        navigatorKey: navigatorKey,
+        builder: builder,
+        home: home ?? const PortaoDeAcesso(),
+      ),
     );
   }
 }

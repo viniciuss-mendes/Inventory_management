@@ -1,14 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/produto.dart';
-import '../theme/app_theme.dart';
+import '../models/vocabulario.dart';
 import '../utils/valores.dart';
 import '../widgets/estados.dart';
 import '../widgets/itens.dart';
 
 enum FiltroProduto {
   todos('Todos'),
-  baixo('Estoque baixo'),
+  baixo('Acabando'),
   vencendo('Vencendo'),
   vencidos('Vencidos');
 
@@ -63,22 +63,28 @@ List<String> setoresDe(List<Produto> produtos) {
 class AbaProdutos extends StatefulWidget {
   const AbaProdutos({
     super.key,
+    required this.vocabulario,
     required this.produtos,
     required this.busca,
     required this.filtro,
     required this.aoFiltrar,
     required this.aoAbrir,
+    required this.aoUsar,
     required this.aoCriar,
     required this.aoEscanear,
     this.selecionado,
     this.detalhes,
   });
 
+  final Vocabulario vocabulario;
   final List<Produto> produtos;
   final TextEditingController busca;
   final FiltroProduto filtro;
   final ValueChanged<FiltroProduto> aoFiltrar;
   final ValueChanged<Produto> aoAbrir;
+
+  /// Takes one unit without opening the item.
+  final ValueChanged<Produto> aoUsar;
   final VoidCallback aoCriar;
   final VoidCallback aoEscanear;
 
@@ -120,7 +126,7 @@ class _AbaProdutosState extends State<AbaProdutos> {
     if (detalhes == null) return _painelDaLista();
     return Row(
       children: [
-        SizedBox(width: 380, child: _painelDaLista()),
+        SizedBox(width: 440, child: _painelDaLista()),
         const VerticalDivider(),
         Expanded(child: detalhes),
       ],
@@ -134,7 +140,7 @@ class _AbaProdutosState extends State<AbaProdutos> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Produtos'),
+        title: Text(widget.vocabulario.itens),
         actions: [
           PopupMenuButton<OrdemProduto>(
             tooltip: 'Ordenar',
@@ -148,11 +154,14 @@ class _AbaProdutosState extends State<AbaProdutos> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: widget.aoCriar,
-        icon: const Icon(Icons.add),
-        label: const Text('Produto'),
-        tooltip: 'Adicionar produto',
+      floatingActionButton: Padding(
+        // Clear of the floating bar.
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+        child: FloatingActionButton.extended(
+          onPressed: widget.aoCriar,
+          icon: const Icon(Icons.add),
+          label: const Text('Novo item'),
+        ),
       ),
       body: ListenableBuilder(
         listenable: widget.busca,
@@ -167,7 +176,9 @@ class _AbaProdutosState extends State<AbaProdutos> {
                   controller: widget.busca,
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
-                    hintText: 'Nome, setor, lote ou código',
+                    hintText:
+                        'Nome, ${widget.vocabulario.setor.toLowerCase()} ou '
+                        'código',
                     prefixIcon: const Icon(Icons.search),
                     suffixIcon: widget.busca.text.isEmpty
                         ? IconButton(
@@ -186,6 +197,7 @@ class _AbaProdutosState extends State<AbaProdutos> {
               _Filtros(
                 filtro: widget.filtro,
                 aoFiltrar: widget.aoFiltrar,
+                rotuloDoSetor: widget.vocabulario.setor,
                 setores: setores,
                 setor: setor,
                 aoEscolherSetor: (s) => setState(() => _setor = s),
@@ -201,36 +213,54 @@ class _AbaProdutosState extends State<AbaProdutos> {
   Widget _lista(List<Produto> visiveis) {
     if (widget.produtos.isEmpty) {
       return EstadoVazio(
-        icone: Icons.inventory_2_outlined,
-        titulo: 'Nenhum produto ainda',
-        mensagem: 'Cadastre o primeiro para começar a controlar o estoque.',
+        imagem: 'cesta',
+        titulo: 'Nada por aqui ainda',
+        mensagem: 'Cadastre o primeiro item para começar.',
         acao: FilledButton(
           onPressed: widget.aoCriar,
-          child: const Text('Cadastrar produto'),
+          child: const Text('Cadastrar item'),
         ),
       );
     }
     if (visiveis.isEmpty) {
       return EstadoVazio(
         icone: Icons.search_off,
-        titulo: 'Nenhum produto encontrado',
+        titulo: 'Nenhum item encontrado',
         acao: OutlinedButton(
           onPressed: _limpar,
           child: const Text('Limpar filtros'),
         ),
       );
     }
-    return ListView.separated(
-      // Room for the floating button below the last product.
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-      itemCount: visiveis.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (context, i) => ItemDeProduto(
-        produto: visiveis[i],
-        selecionado:
-            widget.detalhes != null && visiveis[i].id == widget.selecionado,
-        aoTocar: () => widget.aoAbrir(visiveis[i]),
+    // Larger text needs taller cards.
+    final texto = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+    return GridView.builder(
+      // Room for the floating button below the last item.
+      padding: EdgeInsets.fromLTRB(
+        16,
+        12,
+        16,
+        96 + MediaQuery.paddingOf(context).bottom,
       ),
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 230 * (texto > 1.3 ? 2 : 1),
+        mainAxisExtent: 140 + 124 * texto,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+      ),
+      itemCount: visiveis.length,
+      itemBuilder: (context, i) {
+        final produto = visiveis[i];
+        return CartaoDeProduto(
+          key: ValueKey(produto.id),
+          produto: produto,
+          selecionado:
+              widget.detalhes != null && produto.id == widget.selecionado,
+          aoTocar: () => widget.aoAbrir(produto),
+          aoUsar: produto.semEstoque ? null : () => widget.aoUsar(produto),
+          rotuloDeUso: widget.vocabulario.saida,
+        );
+      },
     );
   }
 }
@@ -239,6 +269,7 @@ class _Filtros extends StatelessWidget {
   const _Filtros({
     required this.filtro,
     required this.aoFiltrar,
+    required this.rotuloDoSetor,
     required this.setores,
     required this.setor,
     required this.aoEscolherSetor,
@@ -246,6 +277,7 @@ class _Filtros extends StatelessWidget {
 
   final FiltroProduto filtro;
   final ValueChanged<FiltroProduto> aoFiltrar;
+  final String rotuloDoSetor;
   final List<String> setores;
   final String? setor;
   final ValueChanged<String?> aoEscolherSetor;
@@ -260,20 +292,18 @@ class _Filtros extends StatelessWidget {
         children: [
           if (setores.length > 1)
             PopupMenuButton<String>(
-              tooltip: 'Filtrar por setor',
+              tooltip: 'Filtrar por ${rotuloDoSetor.toLowerCase()}',
               // An empty value stands for every sector: a null value would
               // mean that the menu was dismissed.
               onSelected: (s) => aoEscolherSetor(s.isEmpty ? null : s),
               itemBuilder: (context) => [
-                const PopupMenuItem(value: '', child: Text('Todos os setores')),
+                const PopupMenuItem(value: '', child: Text('Todos')),
                 for (final s in setores)
                   PopupMenuItem(value: s, child: Text(s)),
               ],
               child: Chip(
-                avatar: const Icon(Icons.category_outlined, size: 18),
-                label: Text(setor ?? 'Setor'),
-                backgroundColor:
-                    setor == null ? null : AppColors.superficieAlta,
+                avatar: const Icon(Icons.place_outlined, size: 18),
+                label: Text(setor ?? rotuloDoSetor),
               ),
             ),
           for (final f in FiltroProduto.values)

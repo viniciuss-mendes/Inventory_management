@@ -1,45 +1,143 @@
 import 'dart:math';
 
 import '../models/app_user.dart';
+import '../models/espaco.dart';
+import '../models/item_da_lista.dart';
 import '../models/movimentacao.dart';
 import '../models/produto.dart';
-import '../models/user_role.dart';
+import '../models/unidade.dart';
 
 const marina = AppUser(
   id: 'demo-marina',
   name: 'Marina Costa',
   email: 'marina@example.com',
-  role: UserRole.admin,
 );
 
 const rafael = AppUser(
   id: 'demo-rafael',
   name: 'Rafael Nunes',
   email: 'rafael@example.com',
-  role: UserRole.employee,
 );
 
+/// Has an invitation waiting, and no space yet.
 const julia = AppUser(
   id: 'demo-julia',
   name: 'Júlia Prado',
   email: 'julia@example.com',
-  role: UserRole.pending,
 );
 
 const _diego = AppUser(
   id: 'demo-diego',
   name: 'Diego Alves',
   email: 'diego@example.com',
-  role: UserRole.employee,
 );
 
-const equipeDemo = [marina, rafael, julia, _diego];
+const _tiago = AppUser(
+  id: 'demo-tiago',
+  name: 'Tiago Costa',
+  email: 'tiago@example.com',
+);
 
-/// Fictional stock of a small grocery store, with about four months of history
-/// that ends at [agora]. Every entry explains the quantity it leaves.
-({List<Produto> produtos, List<Movimentacao> historico}) gerarDadosDemo(
+const _bia = AppUser(
+  id: 'demo-bia',
+  name: 'Bia Costa',
+  email: 'bia@example.com',
+);
+
+const pessoasDemo = [marina, rafael, julia, _diego, _tiago, _bia];
+
+final mercadoDemo = Espaco(
+  id: 'demo-mercado',
+  nome: 'Mercado da Vila',
+  tipo: TipoDeEspaco.negocio,
+  membros: [
+    marina.comoMembro(Papel.dono),
+    _diego.comoMembro(Papel.participante),
+    rafael.comoMembro(Papel.participante),
+  ],
+);
+
+final casaDemo = Espaco(
+  id: 'demo-casa',
+  nome: 'Casa dos Costa',
+  tipo: TipoDeEspaco.casa,
+  membros: [
+    marina.comoMembro(Papel.dono),
+    _tiago.comoMembro(Papel.administrador),
+    _bia.comoMembro(Papel.participante),
+  ],
+);
+
+Convite conviteDemo(DateTime agora) => Convite(
+      id: 'demo-convite',
+      espacoId: mercadoDemo.id,
+      espacoNome: mercadoDemo.nome,
+      tipo: mercadoDemo.tipo,
+      email: julia.email,
+      papel: Papel.participante,
+      autorNome: marina.name,
+      expiraEm: agora.add(const Duration(days: 6)),
+    );
+
+const listaDaCasaDemo = [
+  ItemDaLista(id: 'demo-l1', nome: 'Pão de forma', autorNome: 'Bia Costa'),
+  ItemDaLista(
+    id: 'demo-l2',
+    nome: 'Ovos',
+    quantidade: 12,
+    produtoId: 'casa-4',
+    comprado: true,
+    autorNome: 'Tiago Costa',
+  ),
+  ItemDaLista(
+    id: 'demo-l3',
+    nome: 'Guardanapo de papel',
+    quantidade: 2,
+    autorNome: 'Marina Costa',
+  ),
+];
+
+typedef DadosDemo = ({List<Produto> produtos, List<Movimentacao> historico});
+
+/// Fictional stock of a small grocery store.
+DadosDemo gerarMercadoDemo(DateTime agora) => _gerar(
+      agora,
+      _mercado,
+      prefixo: 'demo',
+      compra: marina,
+      usam: const [rafael, _diego],
+      consumo: 'Venda',
+      outro: 'Uso interno',
+      perda: 'Perda ou avaria',
+      folga: 14,
+    );
+
+/// Fictional pantry of a family of three.
+DadosDemo gerarCasaDemo(DateTime agora) => _gerar(
+      agora,
+      _casa,
+      prefixo: 'casa',
+      compra: _tiago,
+      usam: const [marina, _tiago, _bia],
+      consumo: 'Consumo',
+      outro: 'Consumo',
+      perda: 'Estragou',
+      folga: 3,
+    );
+
+/// About four months of history that ends at [agora]. Every entry explains the
+/// quantity it leaves.
+DadosDemo _gerar(
   DateTime agora,
-) {
+  List<_Roteiro> roteiro, {
+  required String prefixo,
+  required AppUser compra,
+  required List<AppUser> usam,
+  required String consumo,
+  required String outro,
+  required String perda,
+  required int folga,
+}) {
   // A fixed seed: every visit tells the same story.
   final sorteio = Random(7);
   final produtos = <Produto>[];
@@ -48,16 +146,17 @@ const equipeDemo = [marina, rafael, julia, _diego];
   DateTime dia(int deslocamento) =>
       DateTime(agora.year, agora.month, agora.day + deslocamento);
 
-  for (final (i, r) in _roteiro.indexed) {
+  for (final (i, r) in roteiro.indexed) {
     final produto = Produto(
-      id: 'demo-$i',
+      id: '$prefixo-$i',
       nome: r.nome,
       setor: r.setor,
       // 200 to 299 is the range reserved for codes used inside a store.
-      codigo: '20000000${1000 + (r.mesmoCodigoDe ?? i)}',
+      codigo: '20000000${r.codigo ?? (folga == 14 ? 1000 : 2000) + i}',
       quantidade: r.quantidade,
       minimo: r.minimo,
       custo: r.custo,
+      unidade: r.unidade,
       lote: r.vence == null ? null : 300 + i,
       fabricacao: r.vence == null ? null : dia(r.vence! - 180),
       validade: r.vence == null ? null : dia(r.vence!),
@@ -79,7 +178,7 @@ const equipeDemo = [marina, rafael, julia, _diego];
       if (data.isAfter(agora)) return;
       historico.add(
         Movimentacao(
-          id: 'demo-m${historico.length}',
+          id: '$prefixo-m${historico.length}',
           produtoId: produto.id!,
           produtoNome: produto.nome,
           tipo: tipo,
@@ -88,20 +187,23 @@ const equipeDemo = [marina, rafael, julia, _diego];
           motivo: motivo,
           usuarioNome: autor.name,
           data: data,
+          custo: r.custo,
         ),
       );
       saldo -= variacao;
     }
 
-    final reposicao = max(12, (r.saidaPorDia * 21).round());
+    final reposicao = max(folga - 2, (r.saidaPorDia * 21).round());
     for (var d = r.paradoHa; d < r.diasDeCadastro; d++) {
-      final autor = sorteio.nextBool() ? rafael : _diego;
-      if (saldo >= r.teto) {
-        registrar(d, TipoMovimentacao.entrada, reposicao, 'Compra', marina);
+      final autor = usam[sorteio.nextInt(usam.length)];
+      if (saldo >= r.teto(folga)) {
+        registrar(d, TipoMovimentacao.entrada, reposicao, 'Compra', compra);
         continue;
       }
       // People buy more on some days than on others, and nothing on a few.
-      final saida = (r.saidaPorDia * 2 * sorteio.nextDouble()).round();
+      final saida = r.saidaPorDia < 1
+          ? (sorteio.nextDouble() < r.saidaPorDia ? 1 : 0)
+          : (r.saidaPorDia * 2 * sorteio.nextDouble()).round();
       if (saida == 0) continue;
       final acaso = sorteio.nextInt(40);
       registrar(
@@ -109,10 +211,10 @@ const equipeDemo = [marina, rafael, julia, _diego];
         TipoMovimentacao.saida,
         -saida,
         acaso == 0
-            ? 'Perda ou avaria'
+            ? perda
             : acaso < 4
-                ? 'Uso interno'
-                : 'Venda',
+                ? outro
+                : consumo,
         autor,
       );
     }
@@ -140,7 +242,8 @@ class _Roteiro {
     this.vence,
     this.paradoHa = 0,
     this.diasDeCadastro = 120,
-    this.mesmoCodigoDe,
+    this.codigo,
+    this.unidade = Unidade.un,
   });
 
   final String nome;
@@ -159,15 +262,16 @@ class _Roteiro {
   final int paradoHa;
   final int diasDeCadastro;
 
-  /// Position of the product that this one is another batch of.
-  final int? mesmoCodigoDe;
+  /// Last digits of the barcode, when it is also on another item.
+  final int? codigo;
+  final Unidade unidade;
 
   /// Walking back in time, the quantity that reveals a purchase.
-  int get teto =>
-      max(quantidade + 1, minimo + max(14, (saidaPorDia * 24).round()));
+  int teto(int folga) =>
+      max(quantidade + 1, minimo + max(folga, (saidaPorDia * 24).round()));
 }
 
-const _roteiro = [
+const _mercado = [
   _Roteiro(
     'Arroz branco 5 kg',
     'Mercearia',
@@ -244,7 +348,7 @@ const _roteiro = [
     minimo: 30,
     vence: 41,
     diasDeCadastro: 20,
-    mesmoCodigoDe: 7,
+    codigo: 1007,
   ),
   _Roteiro(
     'Iogurte natural 170 g',
@@ -363,5 +467,206 @@ const _roteiro = [
     89,
     quantidade: 7,
     diasDeCadastro: 110,
+  ),
+];
+
+const _casa = [
+  _Roteiro(
+    'Arroz branco 5 kg',
+    'Despensa',
+    21.9,
+    quantidade: 2,
+    saidaPorDia: 0.12,
+    minimo: 1,
+    vence: 160,
+    unidade: Unidade.pacote,
+  ),
+  _Roteiro(
+    'Feijão carioca 1 kg',
+    'Despensa',
+    7.2,
+    quantidade: 1,
+    saidaPorDia: 0.2,
+    minimo: 2,
+    vence: 95,
+    unidade: Unidade.pacote,
+  ),
+  _Roteiro(
+    'Café torrado 500 g',
+    'Despensa',
+    18.9,
+    quantidade: 1,
+    saidaPorDia: 0.15,
+    minimo: 1,
+    vence: 120,
+    codigo: 1002,
+    unidade: Unidade.pacote,
+  ),
+  _Roteiro(
+    'Leite integral 1 L',
+    'Geladeira',
+    5.2,
+    quantidade: 3,
+    saidaPorDia: 0.9,
+    minimo: 4,
+    vence: 5,
+    codigo: 1007,
+    unidade: Unidade.litro,
+  ),
+  _Roteiro(
+    'Ovos',
+    'Geladeira',
+    0.9,
+    quantidade: 4,
+    saidaPorDia: 2,
+    minimo: 6,
+    vence: 11,
+  ),
+  _Roteiro(
+    'Iogurte natural 170 g',
+    'Geladeira',
+    3.1,
+    quantidade: 5,
+    saidaPorDia: 1,
+    minimo: 2,
+    vence: 2,
+  ),
+  _Roteiro(
+    'Queijo minas',
+    'Geladeira',
+    24.5,
+    quantidade: 1,
+    saidaPorDia: 0.1,
+    vence: -1,
+    paradoHa: 2,
+  ),
+  _Roteiro(
+    'Banana',
+    'Fruteira',
+    0.8,
+    quantidade: 6,
+    saidaPorDia: 2,
+    vence: 3,
+  ),
+  _Roteiro(
+    'Maçã',
+    'Fruteira',
+    1.4,
+    quantidade: 7,
+    saidaPorDia: 1,
+    vence: 12,
+  ),
+  _Roteiro(
+    'Cebola',
+    'Fruteira',
+    0.7,
+    quantidade: 5,
+    saidaPorDia: 0.4,
+    vence: 24,
+  ),
+  _Roteiro(
+    'Azeite extravirgem 500 ml',
+    'Despensa',
+    32.9,
+    quantidade: 1,
+    saidaPorDia: 0.05,
+    vence: 300,
+  ),
+  _Roteiro(
+    'Macarrão espaguete 500 g',
+    'Despensa',
+    4.1,
+    quantidade: 4,
+    saidaPorDia: 0.2,
+    minimo: 2,
+    vence: 240,
+    unidade: Unidade.pacote,
+  ),
+  _Roteiro(
+    'Molho de tomate',
+    'Despensa',
+    3.6,
+    quantidade: 0,
+    saidaPorDia: 0.3,
+    minimo: 2,
+    paradoHa: 1,
+  ),
+  _Roteiro(
+    'Leite integral 1 L',
+    'Despensa',
+    5.1,
+    quantidade: 8,
+    saidaPorDia: 0.1,
+    minimo: 4,
+    vence: 58,
+    diasDeCadastro: 25,
+    codigo: 1007,
+    unidade: Unidade.litro,
+  ),
+  _Roteiro(
+    'Batata-doce',
+    'Fruteira',
+    0.008,
+    quantidade: 900,
+    saidaPorDia: 60,
+    minimo: 300,
+    vence: 9,
+    unidade: Unidade.g,
+  ),
+  _Roteiro(
+    'Detergente neutro 500 ml',
+    'Lavanderia',
+    2.4,
+    quantidade: 2,
+    saidaPorDia: 0.12,
+    minimo: 1,
+  ),
+  _Roteiro(
+    'Sabão em pó 1,6 kg',
+    'Lavanderia',
+    17.9,
+    quantidade: 1,
+    saidaPorDia: 0.05,
+    minimo: 1,
+    unidade: Unidade.caixa,
+  ),
+  _Roteiro(
+    'Papel higiênico',
+    'Banheiro',
+    1.7,
+    quantidade: 5,
+    saidaPorDia: 0.8,
+    minimo: 6,
+  ),
+  _Roteiro(
+    'Shampoo 325 ml',
+    'Banheiro',
+    13.9,
+    quantidade: 2,
+    saidaPorDia: 0.04,
+    minimo: 1,
+  ),
+  _Roteiro(
+    'Creme dental 90 g',
+    'Banheiro',
+    4.9,
+    quantidade: 3,
+    saidaPorDia: 0.07,
+    minimo: 1,
+  ),
+  _Roteiro(
+    'Caixa de remédios',
+    'Banheiro',
+    35,
+    quantidade: 1,
+    vence: 19,
+    diasDeCadastro: 110,
+  ),
+  _Roteiro(
+    'Ferramentas',
+    'Garagem',
+    80,
+    quantidade: 1,
+    diasDeCadastro: 118,
   ),
 ];

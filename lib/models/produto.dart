@@ -1,3 +1,5 @@
+import 'unidade.dart';
+
 /// What needs attention about a product, from most to least urgent.
 enum SituacaoProduto { vencido, semEstoque, vencendo, baixo, normal }
 
@@ -14,6 +16,9 @@ class Produto {
     this.codigo = '',
     this.minimo = 0,
     this.custo = 0,
+    this.unidade = Unidade.un,
+    this.imagem = '',
+    this.diasDeAviso = avisoPadrao,
   });
 
   /// Builds a product from Firestore data.
@@ -25,6 +30,7 @@ class Produto {
     String id,
     Map<String, dynamic> map, {
     required DateTime Function(Object? value) toDate,
+    int diasDeAviso = avisoPadrao,
   }) {
     DateTime? date(String field) =>
         map[field] == null ? null : toDate(map[field]);
@@ -40,11 +46,13 @@ class Produto {
       codigo: (map['codigo'] as String?) ?? '',
       minimo: _toInt(map['minimo']) ?? 0,
       custo: (map['custo'] as num?)?.toDouble() ?? 0,
+      unidade: Unidade.fromSigla(map['unidade'] as String?),
+      imagem: (map['imagem'] as String?) ?? '',
+      diasDeAviso: diasDeAviso,
     );
   }
 
-  /// How far ahead an expiry date starts to be flagged.
-  static const diasDeAviso = 30;
+  static const avisoPadrao = 30;
 
   /// Longest name, sector or code that the Firestore rules accept.
   static const limiteDeTexto = 200;
@@ -67,6 +75,15 @@ class Produto {
 
   /// Unit cost.
   final double custo;
+
+  final Unidade unidade;
+
+  /// Picture chosen from the catalog. Empty to let the name decide.
+  final String imagem;
+
+  /// How far ahead the expiry date starts to be flagged. It depends on the kind
+  /// of space, and is not stored with the product.
+  final int diasDeAviso;
 
   double get valorTotal => custo * quantidade;
 
@@ -108,7 +125,7 @@ class Produto {
     return SituacaoProduto.normal;
   }
 
-  Produto copyWith({String? id, int? quantidade}) {
+  Produto copyWith({String? id, int? quantidade, int? diasDeAviso}) {
     return Produto(
       id: id ?? this.id,
       nome: nome,
@@ -120,6 +137,9 @@ class Produto {
       codigo: codigo,
       minimo: minimo,
       custo: custo,
+      unidade: unidade,
+      imagem: imagem,
+      diasDeAviso: diasDeAviso ?? this.diasDeAviso,
     );
   }
 

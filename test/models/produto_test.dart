@@ -75,6 +75,12 @@ void main() {
       expect(produto.isExpiringSoon(DateTime(2026, 2, 1)), isFalse);
     });
 
+    test('a home is warned later than a shop', () {
+      final emCasa = produto.copyWith(diasDeAviso: 7);
+      expect(emCasa.isExpiringSoon(DateTime(2026, 1, 23)), isFalse);
+      expect(emCasa.isExpiringSoon(DateTime(2026, 1, 24)), isTrue);
+    });
+
     test('products without an expiry date never expire', () {
       expect(_produto().isExpired(DateTime(2999)), isFalse);
     });

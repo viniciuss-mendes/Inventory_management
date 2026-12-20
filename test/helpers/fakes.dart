@@ -1,27 +1,45 @@
 import 'package:inventory_management/demo/repositorios_em_memoria.dart';
 import 'package:inventory_management/models/app_user.dart';
-import 'package:inventory_management/models/user_role.dart';
+import 'package:inventory_management/models/espaco.dart';
 import 'package:inventory_management/repositories/auth_repository.dart';
 
 export 'package:inventory_management/demo/repositorios_em_memoria.dart';
 
-const ana = AppUser(
-  id: 'u1',
-  name: 'Ana Lima',
-  email: 'ana@example.com',
-  role: UserRole.employee,
+const ana = AppUser(id: 'u1', name: 'Ana Lima', email: 'ana@example.com');
+const bia = AppUser(id: 'u2', name: 'Bia Reis', email: 'bia@example.com');
+
+/// A home that belongs to [ana], shared with [bia].
+final casa = Espaco(
+  id: 'casa',
+  nome: 'Casa da Ana',
+  tipo: TipoDeEspaco.casa,
+  membros: [
+    ana.comoMembro(Papel.dono),
+    bia.comoMembro(Papel.participante),
+  ],
 );
 
-final anaAdmin = ana.copyWith(role: UserRole.admin);
+/// A shop that belongs to [ana].
+final loja = Espaco(
+  id: 'loja',
+  nome: 'Loja da Ana',
+  tipo: TipoDeEspaco.negocio,
+  membros: [ana.comoMembro(Papel.dono)],
+);
 
 class FakeAuthRepository implements AuthRepository {
   FakeAuthRepository({AuthUser? conta, this.falhaDoGoogle})
       : _conta = ValorObservavel(conta);
 
-  static const senha = 'secret1';
+  static const senha = 'Girafa#Azul42';
   static const contaAna = AuthUser(
     id: 'u1',
     email: 'ana@example.com',
+    verified: true,
+  );
+  static const contaBia = AuthUser(
+    id: 'u2',
+    email: 'bia@example.com',
     verified: true,
   );
 
